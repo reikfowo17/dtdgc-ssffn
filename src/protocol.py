@@ -1,0 +1,161 @@
+"""Paper protocol (Ma et al., 2026, "Experiment setup", Fig. 6): five window categories.
+
+Every complete 1 s window of a case is placed on one absolute timeline built from the
+summary's File Start/End Time fields, so 60 min preictal periods may span EDF boundaries.
+
+Categories: 0 interictal, 1 preictal-I (60-40 min before onset), 2 preictal-II (40-20),
+3 preictal-III (20-0), 4 ictal. Tasks merge them as in Fig. 6.
+Train: lead (first) seizure only -> its ictal and preictal windows, plus interictal windows
+recorded before its preictal period; 400 per category (50% overlap, then resampling with
+replacement, only when a category is short). Test: windows of all later seizures and the
+remaining interictal windows; nothing from the training side is ever tested.
+"""
+import re
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from .data import FS
+
+CATEGORIES = ("interictal", "preictal_I", "preictal_II", "preictal_III", "ictal")
+TASK_MAPS = {2: (0, 0, 0, 0, 1), 3: (0, 1, 1, 1, 2), 5: (0, 1, 2, 3, 4)}
+EXCLUDED = -1
+PREICTAL_S = 3600
+TARGET = 400
+
+
+@dataclass(frozen=True)
+class FileSpan:
+    filename: str
+    start: int  # absolute seconds on the case timeline
+    seconds: int  # complete 1 s windows
+    seizures: tuple[tuple[int, int], ...]  # relative to the file
+
+
+@dataclass
+class CaseLabels:
+    files: list
+    category: dict = field(default_factory=dict)  # filename -> int8 array per window
+    event: dict = field(default_factory=dict)  # filename -> int16 seizure index or -1
+    seizures: list = field(default_factory=list)  # absolute (onset, offset), sorted
+
+
+def _clock(text):
+    h, m, s = (int(v) for v in text.split(":"))
+    return h * 3600 + m * 60 + s
+
+
+def parse_timeline(text, seconds=None):
+    """Files with absolute start times; clock wraps past midnight are unrolled.
+
+    `seconds` optionally maps filename -> true number of complete windows (from the EDF).
+    """
+    parts = re.split(r"(?mi)^File Name:\s*(chb\w+\.edf)\s*$", text)
+    spans, offset, previous = [], 0, None
+    for filename, body in zip(parts[1::2], parts[2::2], strict=True):
+        start = re.search(r"(?mi)^File Start Time:\s*(\d+:\d\d:\d\d)", body)
+        end = re.search(r"(?mi)^File End Time:\s*(\d+:\d\d:\d\d)", body)
+        if start is None or end is None:
+            raise ValueError(f"{filename}: missing file start/end time")
+        a, b = _clock(start[1]) % 86400, _clock(end[1]) % 86400
+        absolute = a + offset
+        if previous is not None and absolute < previous:
+            offset += 86400
+            absolute += 86400
+        length = (b - a) % 86400
+        if seconds is not None:
+            length = seconds[filename]
+        marks = re.findall(r"(?mi)^Seizure(?:\s+\d+)?\s+(Start|End) Time:\s*(\d+)", body)
+        pairs = tuple((int(x), int(y)) for (_, x), (_, y) in zip(marks[::2], marks[1::2], strict=True))
+        spans.append(FileSpan(filename, absolute, length, pairs))
+        previous = absolute + length
+    origin = spans[0].start if spans else 0  # timeline starts at 0 s at the first file
+    return [FileSpan(s.filename, s.start - origin, s.seconds, s.seizures) for s in spans]
+
+
+def label_case(spans, postictal_s=3600):
+    """Window categories on the absolute timeline (ictal > postictal exclusion > preictal)."""
+    seizures = sorted((s.start + a, s.start + b) for s in spans for a, b in s.seizures)
+    onsets = np.array([a for a, _ in seizures], dtype=np.int64)
+    offsets = np.array([b for _, b in seizures], dtype=np.int64)
+    labels = CaseLabels(spans, seizures=seizures)
+    for span in spans:
+        t = span.start + np.arange(span.seconds, dtype=np.int64)  # window [t, t+1)
+        category = np.zeros(span.seconds, dtype=np.int8)
+        event = np.full(span.seconds, -1, dtype=np.int16)
+        if len(seizures):
+            nxt = np.searchsorted(onsets, t + 1, side="left")  # first onset >= t+1
+            has_next = nxt < len(onsets)
+            until = np.where(has_next, onsets[np.minimum(nxt, len(onsets) - 1)] - t, np.iinfo(np.int64).max)
+            pre = has_next & (until <= PREICTAL_S)
+            category[pre] = np.select([until[pre] <= 1200, until[pre] <= 2400], [3, 2], 1)
+            event[pre] = nxt[pre]
+            prev = np.searchsorted(offsets, t, side="right") - 1  # last offset <= t
+            post = (prev >= 0) & (t - offsets[np.maximum(prev, 0)] < postictal_s)
+            category[post] = EXCLUDED
+            event[post] = -1
+            for k, (a, b) in enumerate(seizures):
+                inside = (t < b) & (t + 1 > a)
+                category[inside] = 4
+                event[inside] = k
+        labels.category[span.filename] = category
+        labels.event[span.filename] = event
+    return labels
+
+
+def _windows(labels, mask_fn):
+    """(file index, second) pairs where mask_fn(category, event, absolute time) is true."""
+    out = []
+    for i, span in enumerate(labels.files):
+        t = span.start + np.arange(span.seconds)
+        idx = np.flatnonzero(mask_fn(labels.category[span.filename], labels.event[span.filename], t))
+        out.extend((i, int(s)) for s in idx)
+    return out
+
+
+def split_case(labels, interictal_guard_s=3600):
+    """Train-side and test-side window pools (1 s grid), keyed by category."""
+    if len(labels.seizures) < 2:
+        raise ValueError("Paper protocol needs at least two seizures (one train, one test)")
+    lead_onset = labels.seizures[0][0]
+    pre_start = lead_onset - PREICTAL_S
+    train, test = {}, {}
+    for c in range(1, 5):
+        train[c] = _windows(labels, lambda cat, ev, t, c=c: (cat == c) & (ev == 0))
+        test[c] = _windows(labels, lambda cat, ev, t, c=c: (cat == c) & (ev > 0))
+    train[0] = _windows(labels, lambda cat, ev, t: (cat == 0) & (t + 1 <= pre_start))
+    if len(train[0]) < TARGET:  # too little interictal before the lead seizure: earliest TARGET overall
+        everything = sorted(_windows(labels, lambda cat, ev, t: cat == 0),
+                            key=lambda w: labels.files[w[0]].start + w[1])
+        train[0] = everything[:TARGET]
+    last = max(labels.files[i].start + s for i, s in train[0]) + 1
+    test[0] = _windows(labels, lambda cat, ev, t: (cat == 0) & (t >= last + interictal_guard_s))
+    return train, test
+
+
+def sample_training(labels, pool, seed, target=TARGET):
+    """Return (file index, start sample) per category: 1 s grid, then 50% overlap, then replacement."""
+    rng = np.random.default_rng(seed)
+    starts, info = {}, {}
+    for c in range(5):
+        grid = [(i, s * FS) for i, s in pool[c]]
+        if not grid:
+            raise ValueError(f"No training windows for {CATEGORIES[c]}")
+        candidates = grid
+        if len(grid) < target:
+            # Half-second shifted windows that stay inside the same category on the same file.
+            have = set(pool[c])
+            half = [(i, s * FS + FS // 2) for i, s in pool[c] if (i, s + 1) in have]
+            candidates = grid + half
+        candidates = np.array(candidates, dtype=np.int64)
+        if len(candidates) >= target:
+            chosen = candidates[rng.choice(len(candidates), target, replace=False)]
+            repeats = 0
+        else:
+            extra = candidates[rng.choice(len(candidates), target - len(candidates), replace=True)]
+            chosen = np.concatenate((candidates, extra))
+            repeats = target - len(candidates)
+        starts[c] = chosen
+        info[CATEGORIES[c]] = {"pool_1s": len(grid), "unique": int(min(len(candidates), target)),
+                               "with_replacement": int(repeats)}
+    return starts, info

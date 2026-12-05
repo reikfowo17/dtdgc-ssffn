@@ -35,3 +35,14 @@ def test_binary_model_backpropagates_through_both_branches():
     for layer in (model.channel_gate[0], model.spatial.primary, model.spectral.graphs[0].horizontal):
         grad = layer.weight.grad
         assert grad is not None and torch.isfinite(grad).all() and grad.abs().sum() > 0
+
+
+def test_magscn_fixed_pooling_matches_adaptive_pooling():
+    torch.manual_seed(0)
+    model = DTDGCSSFFN()
+    x = torch.randn(3, 18, 256)
+    branch = model.spatial
+    primary = torch.nn.functional.gelu(branch.primary(x))
+    ghost = torch.nn.functional.gelu(branch.pointwise(branch.depthwise(primary)))
+    reference = branch.pool(torch.stack((primary, ghost), dim=2).flatten(1, 2))
+    torch.testing.assert_close(branch(x), reference, rtol=0, atol=1e-6)

@@ -1,0 +1,244 @@
+"""Train/evaluate DTDGC-SSFFN on one CHB-MIT case with the paper's 2/3/5-class protocol.
+
+    python -m src.paper_run --case-dir /tmp/chbmit/chb01 --task 2 --output out.json
+"""
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+from scipy.stats import rankdata
+from torch.utils.data import DataLoader, TensorDataset
+
+from .cli import environment, resolve_device, seed_everything
+from .data import FS, read_edf
+from .model import DTDGCSSFFN
+from .protocol import CATEGORIES, TASK_MAPS, label_case, parse_timeline, sample_training, split_case
+
+
+def log(message):
+    print(message, file=sys.stderr, flush=True)
+
+
+def edf_seconds(case_dir, filenames):
+    import mne
+
+    out = {}
+    for name in filenames:
+        raw = mne.io.read_raw_edf(case_dir / name, preload=False, verbose="ERROR")
+        out[name] = raw.n_times // FS
+    return out
+
+
+class Normalizer:
+    def __init__(self, mode):
+        self.mode, self.mean, self.std = mode, None, None
+
+    def record(self, signal):
+        """Per-file statistics (label-free) for --norm record."""
+        if self.mode != "record":
+            return None
+        return signal.mean(axis=1, keepdims=True), signal.std(axis=1, keepdims=True).clip(min=1e-12)
+
+    def fit(self, clips):
+        if self.mode == "train":
+            self.mean = clips.mean(axis=(0, 2))[:, None]
+            self.std = clips.std(axis=(0, 2))[:, None].clip(min=1e-12)
+
+    def __call__(self, clips, stats=None):
+        if self.mode == "window":
+            mean = clips.mean(axis=2, keepdims=True)
+            std = clips.std(axis=2, keepdims=True).clip(min=1e-12)
+        elif self.mode == "record":
+            mean, std = stats
+        else:
+            mean, std = self.mean, self.std
+        return ((clips - mean) / std).astype(np.float32)
+
+
+def load_training(case_dir, labels, starts, normalizer):
+    by_file = {}
+    for c, rows in starts.items():
+        for i, start in rows:
+            by_file.setdefault(int(i), []).append((c, int(start)))
+    clips, cats = [], []
+    for i, rows in sorted(by_file.items()):
+        signal = read_edf(case_dir / labels.files[i].filename)
+        stats = normalizer.record(signal)
+        batch = np.stack([signal[:, s:s + FS] for _, s in rows])
+        if stats is not None:
+            batch = normalizer(batch, stats)
+        clips.append(batch)
+        cats.extend(c for c, _ in rows)
+        del signal
+    clips, cats = np.concatenate(clips), np.array(cats, dtype=np.int64)
+    if normalizer.mode != "record":
+        normalizer.fit(clips)
+        clips = normalizer(clips)
+    return clips.astype(np.float32), cats
+
+
+def train(clips, targets, args, device, num_classes):
+    seed_everything(args.seed)
+    model = DTDGCSSFFN(args.width, args.features, num_classes).to(device)
+    loader = DataLoader(TensorDataset(torch.from_numpy(clips), torch.from_numpy(targets)),
+                        batch_size=args.batch_size, shuffle=True,
+                        generator=torch.Generator().manual_seed(args.seed))
+    optim = torch.optim.Adam(model.parameters(), lr=args.lr)
+    history = []
+    started = time.perf_counter()
+    for epoch in range(args.epochs):
+        model.train()
+        total = torch.zeros((), dtype=torch.float64, device=device)
+        for x, y in loader:
+            x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
+            optim.zero_grad(set_to_none=True)
+            loss = torch.nn.functional.cross_entropy(model(x), y)
+            loss.backward()
+            if args.grad_clip:
+                torch.nn.utils.clip_grad_norm_(model.parameters(), args.grad_clip)
+            optim.step()
+            total += loss.detach() * len(y)
+        history.append(total.item() / len(targets))
+        if args.log_every and ((epoch + 1) % args.log_every == 0 or epoch + 1 == args.epochs):
+            log(f"epoch {epoch + 1}/{args.epochs} loss={history[-1]:.4f} "
+                f"elapsed={time.perf_counter() - started:.0f}s")
+    return model, history, time.perf_counter() - started
+
+
+@torch.inference_mode()
+def predict(case_dir, labels, test, model, normalizer, args, device):
+    model.eval()
+    by_file = {}
+    for c, rows in test.items():
+        for i, s in rows:
+            by_file.setdefault(i, []).append((s, c))
+    probs, cats = [], []
+    for i, rows in sorted(by_file.items()):
+        signal = read_edf(case_dir / labels.files[i].filename)
+        stats = normalizer.record(signal)
+        seconds = np.array([s for s, _ in rows])
+        for j in range(0, len(rows), args.eval_batch_size):
+            part = seconds[j:j + args.eval_batch_size]
+            clips = np.stack([signal[:, s * FS:(s + 1) * FS] for s in part])
+            x = torch.from_numpy(normalizer(clips, stats)).to(device)
+            probs.append(model(x).softmax(-1).cpu().numpy())
+        cats.extend(c for _, c in rows)
+        log(f"evaluated {labels.files[i].filename}: {len(rows)} test windows")
+        del signal
+    return np.concatenate(probs), np.array(cats)
+
+
+def auc(scores, positive):
+    n_pos = int(positive.sum())
+    n_neg = len(positive) - n_pos
+    if not n_pos or not n_neg:
+        return None
+    return float((rankdata(scores)[positive].sum() - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg))
+
+
+def metrics(probs, y, num_classes):
+    pred = probs.argmax(1)
+    present = [k for k in range(num_classes) if (y == k).any()]
+    precision, recall, f1, aucs = [], [], [], []
+    for k in present:
+        tp = int(((pred == k) & (y == k)).sum())
+        n_pred, n_true = int((pred == k).sum()), int((y == k).sum())
+        p = tp / n_pred if n_pred else 0.0
+        r = tp / n_true
+        precision.append(p)
+        recall.append(r)
+        f1.append(2 * p * r / (p + r) if p + r else 0.0)
+        aucs.append(auc(probs[:, k], y == k))
+    out = {"accuracy": float((pred == y).mean()), "precision_macro": float(np.mean(precision)),
+           "sensitivity_macro": float(np.mean(recall)), "f1_macro": float(np.mean(f1)),
+           "auc_macro_ovr": float(np.mean([a for a in aucs if a is not None])) if any(
+               a is not None for a in aucs) else None,
+           "counts": {str(k): int((y == k).sum()) for k in range(num_classes)}}
+    if num_classes == 2 and len(present) == 2:
+        out.update({"precision_seizure": precision[1], "sensitivity_seizure": recall[1],
+                    "f1_seizure": f1[1], "auc_seizure": aucs[1]})
+    return out
+
+
+def balanced(probs, cats, task_map, num_classes, repeats, seed):
+    """Equal windows per present category (as the paper builds its 400-per-category sets)."""
+    present = [c for c in range(5) if (cats == c).any()]
+    n = min(int((cats == c).sum()) for c in present)
+    rng = np.random.default_rng(seed)
+    runs = []
+    for _ in range(repeats):
+        idx = np.concatenate([rng.choice(np.flatnonzero(cats == c), n, replace=False) for c in present])
+        runs.append(metrics(probs[idx], task_map[cats[idx]], num_classes))
+    keys = [k for k, v in runs[0].items() if isinstance(v, float)]
+    summary = {k: {"mean": float(np.mean([r[k] for r in runs])), "std": float(np.std([r[k] for r in runs]))}
+               for k in keys}
+    return {"per_category_windows": n, "categories": [CATEGORIES[c] for c in present],
+            "repeats": repeats, "metrics": summary}
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--case-dir", required=True, type=Path)
+    p.add_argument("--task", type=int, choices=(2, 3, 5), default=2)
+    p.add_argument("--epochs", type=int, default=200)
+    p.add_argument("--lr", type=float, default=0.01)
+    p.add_argument("--batch-size", type=int, default=32, help="Not reported in the paper")
+    p.add_argument("--grad-clip", type=float, default=0.0, help="0 = off (paper does not mention clipping)")
+    p.add_argument("--width", type=int, default=64)
+    p.add_argument("--features", type=int, default=56, help="64x56 gives ~1.4M params (paper Table 9: 1,428k)")
+    p.add_argument("--norm", choices=("train", "record", "window"), default="train")
+    p.add_argument("--postictal-s", type=int, default=3600)
+    p.add_argument("--interictal-guard-s", type=int, default=3600)
+    p.add_argument("--seed", type=int, default=7)
+    p.add_argument("--device", default="auto")
+    p.add_argument("--eval-batch-size", type=int, default=256)
+    p.add_argument("--eval-repeats", type=int, default=10)
+    p.add_argument("--log-every", type=int, default=10)
+    p.add_argument("--output", type=Path)
+    p.add_argument("--checkpoint", type=Path)
+    args = p.parse_args(argv)
+    device = resolve_device(args.device)
+    case = args.case_dir.name
+    text = (args.case_dir / f"{case}-summary.txt").read_text(encoding="utf-8")
+    names = [s.filename for s in parse_timeline(text)]
+    present = [n for n in names if (args.case_dir / n).is_file()]
+    if present != names:
+        raise FileNotFoundError(f"Missing EDFs: {sorted(set(names) - set(present))[:5]}...")
+    labels = label_case(parse_timeline(text, edf_seconds(args.case_dir, names)), args.postictal_s)
+    train_pool, test_pool = split_case(labels, args.interictal_guard_s)
+    starts, sampling = sample_training(labels, train_pool, args.seed)
+    task_map = np.array(TASK_MAPS[args.task])
+    normalizer = Normalizer(args.norm)
+    clips, cats = load_training(args.case_dir, labels, starts, normalizer)
+    log(f"{case}: task {args.task}, {len(cats)} training windows on {device}, "
+        f"test windows per category {[len(test_pool[c]) for c in range(5)]}")
+    model, history, train_s = train(clips, task_map[cats], args, device, args.task)
+    if args.checkpoint:
+        args.checkpoint.parent.mkdir(parents=True, exist_ok=True)
+        torch.save({"model": model.state_dict(), "args": vars(args) | {"case_dir": str(args.case_dir)},
+                    "norm_mean": normalizer.mean, "norm_std": normalizer.std}, args.checkpoint)
+    probs, test_cats = predict(args.case_dir, labels, test_pool, model, normalizer, args, device)
+    out = {"protocol": "paper_5category", "case": case, "task": args.task,
+           "args": {k: (str(v) if isinstance(v, Path) else v) for k, v in vars(args).items()},
+           "environment": environment(device),
+           "parameters": sum(q.numel() for q in model.parameters()),
+           "seizures_absolute_s": labels.seizures, "training_sampling": sampling,
+           "test_windows_per_category": {CATEGORIES[c]: len(test_pool[c]) for c in range(5)},
+           "train_losses": history, "train_seconds": train_s,
+           "test_natural": metrics(probs, task_map[test_cats], args.task),
+           "test_balanced": balanced(probs, test_cats, task_map, args.task, args.eval_repeats, args.seed),
+           "test_per_category_accuracy": {CATEGORIES[c]: float((probs[test_cats == c].argmax(1) == task_map[c]).mean())
+                                          for c in range(5) if (test_cats == c).any()}}
+    report = json.dumps(out, indent=2, allow_nan=False)
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(report + "\n", encoding="utf-8")
+    print(report)
+
+
+if __name__ == "__main__":
+    main()

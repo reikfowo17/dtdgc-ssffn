@@ -1,0 +1,91 @@
+import numpy as np
+import pytest
+
+from src import protocol
+
+# Three 1 h files; seizure A at 2.5 h (in file 3), seizure B late in file 5 after midnight.
+SUMMARY = """
+File Name: chb99_01.edf
+File Start Time: 21:00:00
+File End Time: 22:00:00
+Number of Seizures in File: 0
+File Name: chb99_02.edf
+File Start Time: 22:00:00
+File End Time: 23:00:00
+Number of Seizures in File: 0
+File Name: chb99_03.edf
+File Start Time: 23:00:00
+File End Time: 24:00:00
+Number of Seizures in File: 1
+Seizure Start Time: 1800 seconds
+Seizure End Time: 1840 seconds
+File Name: chb99_04.edf
+File Start Time: 00:00:00
+File End Time: 01:00:00
+Number of Seizures in File: 0
+File Name: chb99_05.edf
+File Start Time: 01:00:00
+File End Time: 02:00:00
+Number of Seizures in File: 0
+File Name: chb99_06.edf
+File Start Time: 02:00:00
+File End Time: 03:00:00
+Number of Seizures in File: 0
+File Name: chb99_07.edf
+File Start Time: 03:00:00
+File End Time: 04:00:00
+Number of Seizures in File: 1
+Seizure Start Time: 3000 seconds
+Seizure End Time: 3030 seconds
+"""
+
+
+def test_timeline_unrolls_midnight_and_preictal_spans_files():
+    spans = protocol.parse_timeline(SUMMARY)
+    assert [s.start for s in spans] == [0, 3600, 7200, 10800, 14400, 18000, 21600]
+    labels = protocol.label_case(spans, postictal_s=3600)
+    seizure_a = 7200 + 1800
+    assert labels.seizures[0] == (seizure_a, seizure_a + 40)
+    cat2 = labels.category["chb99_02.edf"]
+    # 60 min before A starts at 5400 s absolute = 1800 s into file 2.
+    assert cat2[1799] == 0 and cat2[1800] == 1
+    cat3 = labels.category["chb99_03.edf"]
+    assert cat3[1800 - 1201] == 2 and cat3[1800 - 1200] == 3 and cat3[1799] == 3
+    assert (cat3[1800:1840] == 4).all()
+    # Postictal hour after A is excluded, then interictal resumes.
+    assert (cat3[1840:] == protocol.EXCLUDED).all()
+    cat4 = labels.category["chb99_04.edf"]
+    assert cat4[1839] == protocol.EXCLUDED and cat4[1840] == 0
+
+
+def test_split_keeps_lead_seizure_in_train_and_later_seizures_in_test():
+    labels = protocol.label_case(protocol.parse_timeline(SUMMARY))
+    train, test = protocol.split_case(labels, interictal_guard_s=3600)
+    file_of = [s.filename for s in labels.files]
+    assert {file_of[i] for i, _ in train[4]} == {"chb99_03.edf"} and len(train[4]) == 40
+    assert {file_of[i] for i, _ in test[4]} == {"chb99_07.edf"} and len(test[4]) == 30
+    for c in range(5):
+        assert not set(train[c]) & set(test[c])
+    # Train interictal precedes the lead preictal; test interictal is >= 1 h after it.
+    absolute = lambda w: labels.files[w[0]].start + w[1]
+    assert max(map(absolute, train[0])) < 5400
+    assert min(map(absolute, test[0])) >= 5400 + 3600
+    assert all(len(test[c]) for c in range(5))
+
+
+def test_training_sampling_overlap_then_replacement_is_deterministic():
+    labels = protocol.label_case(protocol.parse_timeline(SUMMARY))
+    train, _ = protocol.split_case(labels)
+    starts, info = protocol.sample_training(labels, train, seed=7)
+    assert all(len(starts[c]) == protocol.TARGET for c in range(5))
+    assert info["ictal"] == {"pool_1s": 40, "unique": 79, "with_replacement": 321}
+    assert info["preictal_I"]["with_replacement"] == 0
+    again, _ = protocol.sample_training(labels, train, seed=7)
+    for c in range(5):
+        np.testing.assert_array_equal(starts[c], again[c])
+
+
+def test_single_seizure_case_is_rejected():
+    text = SUMMARY.split("File Name: chb99_07.edf")[0]
+    with pytest.raises(ValueError, match="two seizures"):
+        protocol.split_case(protocol.label_case(protocol.parse_timeline(text)))
