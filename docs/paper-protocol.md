@@ -47,3 +47,21 @@ Branches for later versions (change one axis at a time against v1):
 | Binary loss | unweighted (1600 vs 400) | class-weighted CE |
 | Patients | chb01 | all CHB-MIT cases in Table 1 |
 | Seeds | 7 | 3–5 seeds, mean ± std |
+
+## Results log (chb01, seed 7, balanced test, macro %, Acc / Pre / F1 / AUC / Sen)
+
+| Version | Change vs parent | 2-class | 3-class | 5-class | Final train loss (2/3/5) |
+|---|---|---|---|---|---|
+| paper Table 1 | — | 99.65 / 98.90 / 98.94 / 99.90 / 99.15 | 99.02 / 98.99 / 98.52 / 99.83 / 98.72 | 97.73 / 97.73 / 97.62 / 99.92 / 97.63 | — |
+| v1 | baseline | 91.78 / 89.98 / 86.01 / 83.20 / 83.20 | 60.00 / 20.00 / 25.00 / 50.00 / 33.33 (collapsed) | 43.45 / 48.84 / 44.33 / 64.66 / 43.45 | 0.00 / 5797 / 6172 |
+| v2 | v1 + grad-clip 1.0 | 88.15 / 87.62 / 77.42 / 73.16 / 73.10 | 77.77 / 76.92 / 74.44 / 79.29 / 72.76 | 38.07 / 45.87 / 39.26 / 62.30 / 38.07 | 0.00 / 125 / 152 |
+| v3a | v2 + norm record | 86.91 / 89.26 / 72.99 / 68.56 / 68.50 | 75.59 / 75.81 / 69.48 / 74.34 / 66.05 | 44.90 / 47.67 / 45.76 / 65.84 / 44.90 | 0.00 / 70 / 118 |
+| v3b | v2 + norm window | 82.79 / 73.16 / 70.69 / 69.13 / 69.10 | 60.11 / 54.95 / 55.23 / 70.72 / 56.96 | 36.39 / 39.52 / 35.32 / 60.51 / 36.39 | 0.00 / 5.4 / 74 |
+| v3c | v2 + batch 64 | 89.09 / 89.74 / 79.29 / 74.89 / 74.71 | 75.43 / 74.08 / 70.52 / 75.94 / 68.15 | 41.76 / 45.67 / 41.97 / 64.16 / 41.76 | 0.00 / 14 / 110 |
+
+Reading: clipping removes the 1e5–1e6 loss spikes and the 3-class single-class collapse, but 3/5-class
+training loss stays ≫ 1, i.e. the model does not fit even its 2000 training windows. With Adam the
+step size is ≈ lr regardless of gradient norm, so clipping cannot fix an lr that is too large; the next
+round changes lr (a documented deviation from the paper's stated 0.01). Normalisation scope and batch
+size do not change the picture; per-window z-score is worst, consistent with it erasing the variance
+signal that the channel attention (Eq. 1) relies on. Single seed: differences of a few points are noise.
