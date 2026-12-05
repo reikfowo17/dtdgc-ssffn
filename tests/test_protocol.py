@@ -104,3 +104,16 @@ def test_random_split_never_tests_a_second_used_in_training():
     files = {labels.files[i].filename for i, _ in train[4]}
     assert files == {"chb99_03.edf", "chb99_07.edf"}
     assert len(test[4]) == 0 and len(test[0]) > 0  # < 400 ictal windows: all go to training
+
+
+def test_overlap_split_shares_no_identical_start_but_allows_half_overlap():
+    labels = protocol.label_case(protocol.parse_timeline(SUMMARY))
+    train, test, info = protocol.overlap_split(labels, seed=7)
+    for c in range(5):
+        assert len(train[c]) == protocol.TARGET
+        train_set = {tuple(map(int, w)) for w in train[c]}
+        assert not train_set & set(test[c])
+    assert info["interictal"]["pool_half_s"] == info["interictal"]["unique"] + info["interictal"]["test"]
+    # Some test window starts exactly half a window after a training window (near-duplicate).
+    starts = {tuple(map(int, w)) for w in train[0]}
+    assert any((i, s + protocol.FS // 2) in starts or (i, s - protocol.FS // 2) in starts for i, s in test[0])

@@ -16,8 +16,8 @@ from torch.utils.data import DataLoader, TensorDataset
 from .cli import environment, resolve_device, seed_everything
 from .data import FS, read_edf
 from .model import DTDGCSSFFN
-from .protocol import (CATEGORIES, TASK_MAPS, exclude_training, label_case, parse_timeline,
-                       sample_training, split_case)
+from .protocol import (CATEGORIES, TASK_MAPS, exclude_training, label_case, overlap_split,
+                       parse_timeline, sample_training, split_case)
 
 
 def log(message):
@@ -121,10 +121,10 @@ def predict(case_dir, labels, test, model, normalizer, args, device):
     for i, rows in sorted(by_file.items()):
         signal = read_edf(case_dir / labels.files[i].filename)
         stats = normalizer.record(signal)
-        seconds = np.array([s for s, _ in rows])
+        offsets = np.array([s for s, _ in rows])  # start samples
         for j in range(0, len(rows), args.eval_batch_size):
-            part = seconds[j:j + args.eval_batch_size]
-            clips = np.stack([signal[:, s * FS:(s + 1) * FS] for s in part])
+            part = offsets[j:j + args.eval_batch_size]
+            clips = np.stack([signal[:, s:s + FS] for s in part])
             x = torch.from_numpy(normalizer(clips, stats)).to(device)
             probs.append(model(x).softmax(-1).cpu().numpy())
         cats.extend(c for _, c in rows)
@@ -194,8 +194,8 @@ def main(argv=None):
     p.add_argument("--norm", choices=("train", "record", "window"), default="train")
     p.add_argument("--postictal-s", type=int, default=3600)
     p.add_argument("--interictal-guard-s", type=int, default=3600)
-    p.add_argument("--split", choices=("chronological", "random"), default="chronological",
-                   help="random = leakage upper bound (adjacent windows on both sides), not the stated protocol")
+    p.add_argument("--split", choices=("chronological", "random", "random-overlap"), default="chronological",
+                   help="random / random-overlap = leakage upper bounds (adjacent / 50%%-overlapping windows on both sides), not the stated protocol")
     p.add_argument("--seed", type=int, default=7)
     p.add_argument("--device", default="auto")
     p.add_argument("--eval-batch-size", type=int, default=256)
@@ -212,9 +212,13 @@ def main(argv=None):
     if present != names:
         raise FileNotFoundError(f"Missing EDFs: {sorted(set(names) - set(present))[:5]}...")
     labels = label_case(parse_timeline(text, edf_seconds(args.case_dir, names)), args.postictal_s)
-    train_pool, test_pool = split_case(labels, args.interictal_guard_s, args.split)
-    starts, sampling = sample_training(labels, train_pool, args.seed)
-    test_pool = exclude_training(test_pool, starts)
+    if args.split == "random-overlap":
+        starts, test_pool, sampling = overlap_split(labels, args.seed)
+    else:
+        train_pool, test_pool = split_case(labels, args.interictal_guard_s, args.split)
+        starts, sampling = sample_training(labels, train_pool, args.seed)
+        test_pool = exclude_training(test_pool, starts)
+        test_pool = {c: [(i, s * FS) for i, s in rows] for c, rows in test_pool.items()}
     task_map = np.array(TASK_MAPS[args.task])
     normalizer = Normalizer(args.norm)
     clips, cats = load_training(args.case_dir, labels, starts, normalizer)

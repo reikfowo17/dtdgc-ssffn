@@ -182,3 +182,29 @@ def exclude_training(test, starts):
             if int(start) % FS:
                 covered.add((int(i), first + 1))
     return {c: [w for w in rows if w not in covered] for c, rows in test.items()}
+
+
+def overlap_split(labels, seed, target=TARGET):
+    """LEAKAGE UPPER BOUND: one pool per category of windows on a 0.5 s grid (all seizures).
+
+    Training draws `target` starts per category; the test keeps every other start, so test windows
+    may share 50% of their samples with training windows. Returns (train starts, test starts, info),
+    both as {category: [(file index, start sample)]}.
+    """
+    rng = np.random.default_rng(seed)
+    train, test, info = {}, {}, {}
+    for c in range(5):
+        grid = _windows(labels, lambda cat, ev, t, c=c: cat == c)
+        have = set(grid)
+        pool = [(i, s * FS) for i, s in grid] + [(i, s * FS + FS // 2) for i, s in grid if (i, s + 1) in have]
+        if not pool:
+            raise ValueError(f"No windows for {CATEGORIES[c]}")
+        if len(pool) >= target:
+            picks = rng.choice(len(pool), target, replace=False)
+        else:  # every window once, the rest drawn with replacement; nothing left for the test
+            picks = np.concatenate((np.arange(len(pool)), rng.choice(len(pool), target - len(pool))))
+        chosen = set(picks.tolist())
+        train[c] = np.array([pool[k] for k in picks], dtype=np.int64)
+        test[c] = [pool[k] for k in range(len(pool)) if k not in chosen]
+        info[CATEGORIES[c]] = {"pool_half_s": len(pool), "unique": len(chosen), "test": len(test[c])}
+    return train, test, info
