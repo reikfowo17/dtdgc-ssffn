@@ -113,10 +113,21 @@ def _windows(labels, mask_fn):
     return out
 
 
-def split_case(labels, interictal_guard_s=3600):
-    """Train-side and test-side window pools (1 s grid), keyed by category."""
+def split_case(labels, interictal_guard_s=3600, mode="chronological"):
+    """Train-side and test-side window pools (1 s grid), keyed by category.
+
+    mode="random" is a LEAKAGE UPPER BOUND, not the paper's stated protocol: every seizure's
+    windows (and all interictal) form one pool per category; training draws from it and the test
+    keeps every window not covered by a training clip (see exclude_training), so temporally
+    adjacent seconds of the same seizure/hour appear on both sides.
+    """
     if len(labels.seizures) < 2:
         raise ValueError("Paper protocol needs at least two seizures (one train, one test)")
+    if mode == "random":
+        pools = {c: _windows(labels, lambda cat, ev, t, c=c: cat == c) for c in range(5)}
+        return pools, {c: list(v) for c, v in pools.items()}
+    if mode != "chronological":
+        raise ValueError(f"Unknown split mode: {mode}")
     lead_onset = labels.seizures[0][0]
     pre_start = lead_onset - PREICTAL_S
     train, test = {}, {}
@@ -159,3 +170,15 @@ def sample_training(labels, pool, seed, target=TARGET):
         info[CATEGORIES[c]] = {"pool_1s": len(grid), "unique": int(min(len(candidates), target)),
                                "with_replacement": int(repeats)}
     return starts, info
+
+
+def exclude_training(test, starts):
+    """Drop test seconds touched by any training clip (a half-shifted clip covers two seconds)."""
+    covered = set()
+    for rows in starts.values():
+        for i, start in rows:
+            first = int(start) // FS
+            covered.add((int(i), first))
+            if int(start) % FS:
+                covered.add((int(i), first + 1))
+    return {c: [w for w in rows if w not in covered] for c, rows in test.items()}

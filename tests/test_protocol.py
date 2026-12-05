@@ -89,3 +89,18 @@ def test_single_seizure_case_is_rejected():
     text = SUMMARY.split("File Name: chb99_07.edf")[0]
     with pytest.raises(ValueError, match="two seizures"):
         protocol.split_case(protocol.label_case(protocol.parse_timeline(text)))
+
+
+def test_random_split_never_tests_a_second_used_in_training():
+    labels = protocol.label_case(protocol.parse_timeline(SUMMARY))
+    train, test = protocol.split_case(labels, mode="random")
+    starts, _ = protocol.sample_training(labels, train, seed=7)
+    test = protocol.exclude_training(test, starts)
+    touched = {(int(i), int(s) // protocol.FS) for rows in starts.values() for i, s in rows}
+    touched |= {(int(i), int(s) // protocol.FS + 1) for rows in starts.values() for i, s in rows
+                if s % protocol.FS}
+    assert all(not set(test[c]) & touched for c in range(5))
+    # Ictal windows of BOTH seizures are now on the training side (leakage upper bound).
+    files = {labels.files[i].filename for i, _ in train[4]}
+    assert files == {"chb99_03.edf", "chb99_07.edf"}
+    assert len(test[4]) == 0 and len(test[0]) > 0  # < 400 ictal windows: all go to training

@@ -58,6 +58,9 @@ Branches for later versions (change one axis at a time against v1):
 | v3a | v2 + norm record | 86.91 / 89.26 / 72.99 / 68.56 / 68.50 | 75.59 / 75.81 / 69.48 / 74.34 / 66.05 | 44.90 / 47.67 / 45.76 / 65.84 / 44.90 | 0.00 / 70 / 118 |
 | v3b | v2 + norm window | 82.79 / 73.16 / 70.69 / 69.13 / 69.10 | 60.11 / 54.95 / 55.23 / 70.72 / 56.96 | 36.39 / 39.52 / 35.32 / 60.51 / 36.39 | 0.00 / 5.4 / 74 |
 | v3c | v2 + batch 64 | 89.09 / 89.74 / 79.29 / 74.89 / 74.71 | 75.43 / 74.08 / 70.52 / 75.94 / 68.15 | 41.76 / 45.67 / 41.97 / 64.16 / 41.76 | 0.00 / 14 / 110 |
+| v4a | v1 + lr 1e-3 (deviation) | 93.59 / 93.52 / 89.07 / 96.74 / 85.92 | 77.93 / 78.50 / 72.76 / 85.60 / 69.39 | 45.73 / 48.53 / 46.73 / 73.76 / 45.73 | 0.00 / 0.00 / 0.00 |
+| v4b | v1 + lr 1e-4 (deviation) | 95.10 / 94.69 / 91.90 / 98.26 / 89.66 | 80.09 / 79.76 / 75.99 / 87.19 / 73.43 | 46.82 / 48.74 / 47.09 / 71.86 / 46.82 | 0.00 / 0.00 / 0.00 |
+| v4c | v2 + lr 1e-3 | 93.70 / 93.73 / 89.25 / 96.56 / 86.08 | 78.33 / 79.03 / 73.29 / 85.80 / 69.88 | 44.70 / 48.50 / 46.07 / 72.99 / 44.70 | 0.00 / 0.00 / 0.00 |
 
 Reading: clipping removes the 1e5–1e6 loss spikes and the 3-class single-class collapse, but 3/5-class
 training loss stays ≫ 1, i.e. the model does not fit even its 2000 training windows. With Adam the
@@ -65,3 +68,10 @@ step size is ≈ lr regardless of gradient norm, so clipping cannot fix an lr th
 round changes lr (a documented deviation from the paper's stated 0.01). Normalisation scope and batch
 size do not change the picture; per-window z-score is worst, consistent with it erasing the variance
 signal that the channel attention (Eq. 1) relies on. Single seed: differences of a few points are noise.
+
+v4 (lr): with lr ≤ 1e-3 training is stable (max loss < 1.5) and fits the training set exactly; binary
+reaches 95.1% Acc / 98.3% AUC (v4b). 3/5-class stay at ~80% / ~47% although training loss is 0:
+the gap is now generalisation to unseen seizures, not optimisation. Test interictal is confused with
+preictal (~47% wrong in 3-class) and preictal I/II/III are near chance among themselves (17–47%).
+A 97.7% 5-class score on unseen seizures from 1 s windows is implausible; v5 therefore measures a
+random-window split (temporally adjacent windows on both sides) as a leakage upper bound.

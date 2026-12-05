@@ -16,7 +16,8 @@ from torch.utils.data import DataLoader, TensorDataset
 from .cli import environment, resolve_device, seed_everything
 from .data import FS, read_edf
 from .model import DTDGCSSFFN
-from .protocol import CATEGORIES, TASK_MAPS, label_case, parse_timeline, sample_training, split_case
+from .protocol import (CATEGORIES, TASK_MAPS, exclude_training, label_case, parse_timeline,
+                       sample_training, split_case)
 
 
 def log(message):
@@ -193,6 +194,8 @@ def main(argv=None):
     p.add_argument("--norm", choices=("train", "record", "window"), default="train")
     p.add_argument("--postictal-s", type=int, default=3600)
     p.add_argument("--interictal-guard-s", type=int, default=3600)
+    p.add_argument("--split", choices=("chronological", "random"), default="chronological",
+                   help="random = leakage upper bound (adjacent windows on both sides), not the stated protocol")
     p.add_argument("--seed", type=int, default=7)
     p.add_argument("--device", default="auto")
     p.add_argument("--eval-batch-size", type=int, default=256)
@@ -209,8 +212,9 @@ def main(argv=None):
     if present != names:
         raise FileNotFoundError(f"Missing EDFs: {sorted(set(names) - set(present))[:5]}...")
     labels = label_case(parse_timeline(text, edf_seconds(args.case_dir, names)), args.postictal_s)
-    train_pool, test_pool = split_case(labels, args.interictal_guard_s)
+    train_pool, test_pool = split_case(labels, args.interictal_guard_s, args.split)
     starts, sampling = sample_training(labels, train_pool, args.seed)
+    test_pool = exclude_training(test_pool, starts)
     task_map = np.array(TASK_MAPS[args.task])
     normalizer = Normalizer(args.norm)
     clips, cats = load_training(args.case_dir, labels, starts, normalizer)
