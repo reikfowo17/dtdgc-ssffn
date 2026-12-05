@@ -1,0 +1,70 @@
+import torch
+from torch import nn
+from torch.nn import functional as F
+
+from .spectral import DTDGCN
+from .topology import CHANNELS
+
+
+class MAGSCN(nn.Module):
+    def __init__(self, channels, features, width):
+        super().__init__()
+        half = features // 2
+        self.primary = nn.Conv1d(channels, half, 1)
+        self.depthwise = nn.Conv1d(half, half, 5, padding=2, groups=half)
+        self.pointwise = nn.Conv1d(half, half, 1)
+        self.pool = nn.AdaptiveAvgPool1d(width)
+
+    def forward(self, x):
+        primary = F.gelu(self.primary(x))
+        ghost = F.gelu(self.pointwise(self.depthwise(primary)))
+        shuffled = torch.stack((primary, ghost), dim=2).flatten(1, 2)
+        return self.pool(shuffled)
+
+
+class SSFFN(nn.Module):
+    def __init__(self, features, width):
+        super().__init__()
+        self.q, self.k, self.v = (nn.Linear(width, width, bias=False) for _ in range(3))
+        combined = 2 * features
+        self.scale = features ** -0.5  # sqrt(d) in Eq. 15–16
+        self.temporal = nn.Sequential(
+            nn.Conv1d(combined, combined, 9, padding=4, groups=combined),
+            nn.Conv1d(combined, combined, 1), nn.BatchNorm1d(combined),
+            nn.Conv1d(combined, 2 * combined, 1, groups=combined), nn.GELU(),
+            nn.Conv1d(2 * combined, combined, 1, groups=combined),
+            nn.Conv1d(combined, 2 * combined, 1), nn.GELU(),
+            nn.Conv1d(2 * combined, combined, 1),
+        )
+        self.ffn = nn.Sequential(nn.LayerNorm(width), nn.Linear(width, 2 * width),
+                                 nn.GELU(), nn.Linear(2 * width, width))
+
+    def forward(self, spatial, spectral):
+        forward = (self.q(spatial) @ self.k(spectral).transpose(-1, -2) * self.scale).softmax(-1)
+        reverse = (self.q(spectral) @ self.k(spatial).transpose(-1, -2) * self.scale).softmax(-1)
+        attention = forward + reverse
+        fused = torch.cat((attention @ self.v(spatial) + spatial,
+                           attention @ self.v(spectral) + spectral), dim=1)
+        fused = fused + self.temporal(fused)
+        return fused + self.ffn(fused)
+
+
+class DTDGCSSFFN(nn.Module):
+    def __init__(self, width=32, features=16):
+        super().__init__()
+        if width < 1 or features < 2 or features % 2:
+            raise ValueError("width must be positive and features must be positive and even")
+        channels = len(CHANNELS)
+        self.channel_gate = nn.Sequential(nn.Linear(channels, channels), nn.GELU(),
+                                          nn.Linear(channels, channels), nn.Sigmoid())
+        self.spatial = MAGSCN(channels, features, width)
+        self.spectral = DTDGCN(256, width, features)
+        self.fusion = SSFFN(features, width)
+        self.classifier = nn.Linear(2 * features * width, 2)
+
+    def forward(self, x):
+        if x.ndim != 3 or x.shape[1:] != (len(CHANNELS), 256):
+            raise ValueError("Expected (batch, 18, 256) EEG")
+        weighted = x * self.channel_gate(x.var(dim=-1, unbiased=False)).unsqueeze(-1)
+        fusion = self.fusion(self.spatial(weighted), self.spectral(weighted))
+        return self.classifier(fusion.flatten(1))

@@ -1,0 +1,87 @@
+{
+  "accelerator": "CPU",
+  "torch_version": "2.11.0+cpu",
+  "audit": {
+    "protocol": "p1_binary_pilot",
+    "case": "chb01",
+    "files": [
+      {
+        "split": "train",
+        "file": "chb01_03.edf",
+        "shape": [
+          3600,
+          18,
+          256
+        ],
+        "seizures": [
+          [
+            2996,
+            3036
+          ]
+        ],
+        "ictal_windows": 40
+      },
+      {
+        "split": "test",
+        "file": "chb01_04.edf",
+        "shape": [
+          3600,
+          18,
+          256
+        ],
+        "seizures": [
+          [
+            1467,
+            1494
+          ]
+        ],
+        "ictal_windows": 27
+      }
+    ]
+  },
+  "run": {
+    "protocol": "p1_binary_pilot",
+    "case": "chb01",
+    "train_file": "chb01_03.edf",
+    "train_windows_per_class": 40,
+    "train_losses": [
+      1.0552711725234984
+    ],
+    "seed": 7,
+    "device": "cpu",
+    "epochs": 1,
+    "batch_size": 16,
+    "threshold": 0.5,
+    "evaluation": {
+      "counts": {
+        "windows": 3600,
+        "ictal_windows": 27,
+        "tp_windows": 27,
+        "fp_windows": 384,
+        "seizures": 1,
+        "detected": 1,
+        "false_alarms": 226,
+        "alarms": 227
+      },
+      "test_hours": 1.0,
+      "sample_rate_hz": 256,
+      "event_sensitivity": 1.0,
+      "false_alarms_per_recorded_hour": 226.0,
+      "median_delay_s": 1,
+      "predicted_positive_fraction": 0.11416666666666667,
+      "records": [
+        {
+          "file": "chb01_04.edf",
+          "windows": 3600,
+          "ictal_windows": 27,
+          "tp_windows": 27,
+          "fp_windows": 384,
+          "seizures": 1,
+          "detected": 1,
+          "false_alarms": 226,
+          "alarms": 227
+        }
+      ]
+    }
+  }
+}
