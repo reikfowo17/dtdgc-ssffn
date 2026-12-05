@@ -61,6 +61,9 @@ Branches for later versions (change one axis at a time against v1):
 | v4a | v1 + lr 1e-3 (deviation) | 93.59 / 93.52 / 89.07 / 96.74 / 85.92 | 77.93 / 78.50 / 72.76 / 85.60 / 69.39 | 45.73 / 48.53 / 46.73 / 73.76 / 45.73 | 0.00 / 0.00 / 0.00 |
 | v4b | v1 + lr 1e-4 (deviation) | 95.10 / 94.69 / 91.90 / 98.26 / 89.66 | 80.09 / 79.76 / 75.99 / 87.19 / 73.43 | 46.82 / 48.74 / 47.09 / 71.86 / 46.82 | 0.00 / 0.00 / 0.00 |
 | v4c | v2 + lr 1e-3 | 93.70 / 93.73 / 89.25 / 96.56 / 86.08 | 78.33 / 79.03 / 73.29 / 85.80 / 69.88 | 44.70 / 48.50 / 46.07 / 72.99 / 44.70 | 0.00 / 0.00 / 0.00 |
+| v4b seed 11 | v4b, seed 11 | 95.89 / 95.08 / 93.34 / 98.83 / 91.83 | 81.22 / 80.41 / 77.96 / 87.94 / 76.05 | 46.97 / 48.33 / 46.86 / 71.57 / 46.97 | 0.00 / 0.00 / 0.00 |
+| v4b seed 13 | v4b, seed 13 | 95.65 / 94.30 / 93.02 / 98.36 / 91.87 | 80.75 / 79.89 / 77.21 / 86.93 / 75.20 | 46.98 / 48.59 / 46.93 / 72.04 / 46.98 | 0.00 / 0.00 / 0.00 |
+| v5 (upper bound) | v4b + random window split | 95.95 / 94.31 / 93.61 / 98.50 / 93.01 | 84.81 / 84.85 / 82.05 / 94.58 / 80.03 | 54.62 / 54.92 / 54.68 / 81.79 / 54.62 | 0.00 / 0.00 / 0.00 |
 
 Reading: clipping removes the 1e5–1e6 loss spikes and the 3-class single-class collapse, but 3/5-class
 training loss stays ≫ 1, i.e. the model does not fit even its 2000 training windows. With Adam the
@@ -75,3 +78,11 @@ the gap is now generalisation to unseen seizures, not optimisation. Test interic
 preictal (~47% wrong in 3-class) and preictal I/II/III are near chance among themselves (17–47%).
 A 97.7% 5-class score on unseen seizures from 1 s windows is implausible; v5 therefore measures a
 random-window split (temporally adjacent windows on both sides) as a leakage upper bound.
+
+v5 / seeds: v4b is stable across seeds 7/11/13 (2-class 95.1–95.9, 3-class 80.1–81.2, 5-class 46.8–47.0),
+so the version differences above ~1 point are real. A random window split with exact-second
+exclusion (v5) raises 3/5-class to 84.8 / 54.6 but stays far below Table 1 (99.0 / 97.7); its ictal test
+set has only 42 windows (442 ictal s in chb01, 400 used for training). Adjacent-window leakage at the
+paper's 400-per-category sampling ratio therefore does not by itself explain the reported numbers.
+Remaining candidates (untested): near-duplicate leakage via 50%-overlapping windows on both sides,
+reporting on training/validation data, or undisclosed architecture/preprocessing differences.
