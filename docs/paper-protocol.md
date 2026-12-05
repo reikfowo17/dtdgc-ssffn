@@ -64,6 +64,7 @@ Branches for later versions (change one axis at a time against v1):
 | v4b seed 11 | v4b, seed 11 | 95.89 / 95.08 / 93.34 / 98.83 / 91.83 | 81.22 / 80.41 / 77.96 / 87.94 / 76.05 | 46.97 / 48.33 / 46.86 / 71.57 / 46.97 | 0.00 / 0.00 / 0.00 |
 | v4b seed 13 | v4b, seed 13 | 95.65 / 94.30 / 93.02 / 98.36 / 91.87 | 80.75 / 79.89 / 77.21 / 86.93 / 75.20 | 46.98 / 48.59 / 46.93 / 72.04 / 46.98 | 0.00 / 0.00 / 0.00 |
 | v5 (upper bound) | v4b + random window split | 95.95 / 94.31 / 93.61 / 98.50 / 93.01 | 84.81 / 84.85 / 82.05 / 94.58 / 80.03 | 54.62 / 54.92 / 54.68 / 81.79 / 54.62 | 0.00 / 0.00 / 0.00 |
+| A (upper bound) | v4b + random 0.5 s-grid split (50%-overlapping windows on both sides) | 97.35 / 95.38 / 95.90 / 99.15 / 96.45 | 87.24 / 86.03 / 84.91 / 95.03 / 84.11 | 55.84 / 55.30 / 55.52 / 82.25 / 55.84 | 0.00 / 0.00 / 0.00 |
 
 Reading: clipping removes the 1e5–1e6 loss spikes and the 3-class single-class collapse, but 3/5-class
 training loss stays ≫ 1, i.e. the model does not fit even its 2000 training windows. With Adam the
@@ -86,3 +87,20 @@ set has only 42 windows (442 ictal s in chb01, 400 used for training). Adjacent-
 paper's 400-per-category sampling ratio therefore does not by itself explain the reported numbers.
 Remaining candidates (untested): near-duplicate leakage via 50%-overlapping windows on both sides,
 reporting on training/validation data, or undisclosed architecture/preprocessing differences.
+
+A: even with near-duplicate leakage (test windows sharing half their samples with training windows,
+477 ictal test windows) chb01 reaches 97.4 / 87.2 / 55.8, far from Table 1 (99.7 / 99.0 / 97.7).
+Window-level leakage at the paper's 400-per-category ratio does not explain the reported numbers, so
+Table 1 is reproduced with the stated seizure-wise protocol (v4b configuration) for all 24 cases.
+
+### Table 1 protocol additions (unstated in the paper; one choice each)
+- Training seizure: the earliest seizure with >= 600 windows in each preictal sub-category and >= 1
+  ictal window (recordings starting shortly before the first seizure cannot give its 60 min preictal:
+  chb06, 08, 11, 12, 17, 19); fallback: most non-empty preictal sub-categories, then most windows
+  (chb03 has no preictal-I period outside post-ictal exclusions; it trains/tests without it).
+- Training interictal: before the training seizure's preictal period, capped at the earliest half of
+  all interictal windows so test interictal exists (chb11, chb19).
+- chb24 has no clock times and 10 seizure-free EDFs missing from its summary: files are treated as
+  isolated (no cross-file preictal) and the RECORDS-only files are added as seizure-free.
+- Referential-montage files (chb12_27 "-CS2", chb12_28 plain with "01" for O1) are re-referenced to the
+  18 bipolar channels by subtraction.
