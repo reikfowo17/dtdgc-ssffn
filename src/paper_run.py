@@ -207,6 +207,13 @@ def main(argv=None):
     device = resolve_device(args.device)
     case = args.case_dir.name
     text = (args.case_dir / f"{case}-summary.txt").read_text(encoding="utf-8")
+    listed = {s.filename for s in parse_timeline(text)}
+    # EDFs absent from the summary (chb24) are seizure-free recordings without clock times.
+    for extra in sorted(p.name for p in args.case_dir.glob(f"{case}_*.edf") if p.name not in listed):
+        text += f"
+File Name: {extra}
+Number of Seizures in File: 0
+"
     names = [s.filename for s in parse_timeline(text)]
     present = [n for n in names if (args.case_dir / n).is_file()]
     if present != names:

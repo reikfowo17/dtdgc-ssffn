@@ -22,6 +22,8 @@ TASK_MAPS = {2: (0, 0, 0, 0, 1), 3: (0, 1, 1, 1, 2), 5: (0, 1, 2, 3, 4)}
 EXCLUDED = -1
 PREICTAL_S = 3600
 TARGET = 400
+MIN_PREICTAL = 600  # windows per preictal sub-category for a seizure to serve as the training event
+ISOLATED_GAP_S = 86400
 
 
 @dataclass(frozen=True)
@@ -38,6 +40,7 @@ class CaseLabels:
     category: dict = field(default_factory=dict)  # filename -> int8 array per window
     event: dict = field(default_factory=dict)  # filename -> int16 seizure index or -1
     seizures: list = field(default_factory=list)  # absolute (onset, offset), sorted
+    lead: int = 0  # index of the training seizure, set by split_case
 
 
 def _clock(text):
@@ -55,8 +58,16 @@ def parse_timeline(text, seconds=None):
     for filename, body in zip(parts[1::2], parts[2::2], strict=True):
         start = re.search(r"(?mi)^File Start Time:\s*(\d+:\d\d:\d\d)", body)
         end = re.search(r"(?mi)^File End Time:\s*(\d+:\d\d:\d\d)", body)
+        marks = re.findall(r"(?mi)^Seizure(?:\s+\d+)?\s+(Start|End) Time:\s*(\d+)", body)
+        pairs = tuple((int(x), int(y)) for (_, x), (_, y) in zip(marks[::2], marks[1::2], strict=True))
         if start is None or end is None:
-            raise ValueError(f"{filename}: missing file start/end time")
+            # No clock times (chb24): files are treated as isolated, i.e. separated by a day, so a
+            # preictal or post-ictal period never crosses a file boundary (conservative assumption).
+            length = seconds[filename] if seconds is not None else 3600
+            absolute = 0 if previous is None else previous + ISOLATED_GAP_S
+            spans.append(FileSpan(filename, absolute, length, pairs))
+            previous = absolute + length
+            continue
         a, b = _clock(start[1]) % 86400, _clock(end[1]) % 86400
         absolute = a + offset
         if previous is not None and absolute < previous:
@@ -65,8 +76,6 @@ def parse_timeline(text, seconds=None):
         length = (b - a) % 86400
         if seconds is not None:
             length = seconds[filename]
-        marks = re.findall(r"(?mi)^Seizure(?:\s+\d+)?\s+(Start|End) Time:\s*(\d+)", body)
-        pairs = tuple((int(x), int(y)) for (_, x), (_, y) in zip(marks[::2], marks[1::2], strict=True))
         spans.append(FileSpan(filename, absolute, length, pairs))
         previous = absolute + length
     origin = spans[0].start if spans else 0  # timeline starts at 0 s at the first file
@@ -128,20 +137,45 @@ def split_case(labels, interictal_guard_s=3600, mode="chronological"):
         return pools, {c: list(v) for c, v in pools.items()}
     if mode != "chronological":
         raise ValueError(f"Unknown split mode: {mode}")
-    lead_onset = labels.seizures[0][0]
-    pre_start = lead_onset - PREICTAL_S
+    lead = choose_lead(labels)
+    labels.lead = lead
+    pre_start = labels.seizures[lead][0] - PREICTAL_S
     train, test = {}, {}
     for c in range(1, 5):
-        train[c] = _windows(labels, lambda cat, ev, t, c=c: (cat == c) & (ev == 0))
-        test[c] = _windows(labels, lambda cat, ev, t, c=c: (cat == c) & (ev > 0))
-    train[0] = _windows(labels, lambda cat, ev, t: (cat == 0) & (t + 1 <= pre_start))
-    if len(train[0]) < TARGET:  # too little interictal before the lead seizure: earliest TARGET overall
-        everything = sorted(_windows(labels, lambda cat, ev, t: cat == 0),
-                            key=lambda w: labels.files[w[0]].start + w[1])
-        train[0] = everything[:TARGET]
-    last = max(labels.files[i].start + s for i, s in train[0]) + 1
-    test[0] = _windows(labels, lambda cat, ev, t: (cat == 0) & (t >= last + interictal_guard_s))
+        train[c] = _windows(labels, lambda cat, ev, t, c=c: (cat == c) & (ev == lead))
+        test[c] = _windows(labels, lambda cat, ev, t, c=c: (cat == c) & (ev >= 0) & (ev != lead))
+    interictal = sorted(_windows(labels, lambda cat, ev, t: cat == 0),
+                        key=lambda w: labels.files[w[0]].start + w[1])
+    if not interictal:
+        raise ValueError("No interictal windows")
+    absolute = lambda w: labels.files[w[0]].start + w[1]  # noqa: E731
+    # Interictal recorded before the training event's preictal period, capped at the earliest half of
+    # all interictal windows so that later interictal remains for testing; at least TARGET windows.
+    before = [w for w in interictal if absolute(w) + 1 <= pre_start]
+    cap = max(TARGET, len(interictal) // 2)
+    train[0] = before[:cap] if len(before) >= TARGET else interictal[:TARGET]
+    last = absolute(train[0][-1]) + 1
+    test[0] = [w for w in interictal if absolute(w) >= last + interictal_guard_s]
     return train, test
+
+
+def choose_lead(labels, min_preictal=MIN_PREICTAL):
+    """Earliest seizure with >= min_preictal windows in each preictal sub-category and >= 1 ictal
+    window (the paper trains on the first seizure; recordings that start shortly before it cannot
+    provide its 60 min preictal). Falls back to the best-covered seizure (see below)."""
+    counts = np.zeros((len(labels.seizures), 5), dtype=np.int64)
+    for name in labels.category:
+        cat, ev = labels.category[name], labels.event[name]
+        ok = ev >= 0
+        np.add.at(counts, (ev[ok], cat[ok]), 1)
+    usable = [k for k in range(len(labels.seizures))
+              if counts[k, 4] >= 1 and (counts[k, 1:4] >= min_preictal).all()]
+    if usable:
+        return usable[0]
+    # Fallback: most non-empty preictal sub-categories, then most preictal windows, then earliest.
+    scored = [((counts[k, 1:4] > 0).sum(), counts[k, 1:4].sum(), -k) for k in range(len(labels.seizures))
+              if counts[k, 4] >= 1]
+    return -max(scored)[2]
 
 
 def sample_training(labels, pool, seed, target=TARGET):
@@ -150,8 +184,9 @@ def sample_training(labels, pool, seed, target=TARGET):
     starts, info = {}, {}
     for c in range(5):
         grid = [(i, s * FS) for i, s in pool[c]]
-        if not grid:
-            raise ValueError(f"No training windows for {CATEGORIES[c]}")
+        if not grid:  # e.g. chb03: no seizure has a preictal-I period outside post-ictal exclusions
+            info[CATEGORIES[c]] = {"pool_1s": 0, "unique": 0, "with_replacement": 0, "unavailable": True}
+            continue
         candidates = grid
         if len(grid) < target:
             # Half-second shifted windows that stay inside the same category on the same file.

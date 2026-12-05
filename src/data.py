@@ -84,10 +84,37 @@ def read_local_edf(path):
         if match and match[1] in CHANNELS:
             names.setdefault(match[1], i)
     missing = [channel for channel in CHANNELS if channel not in names]
-    if missing:
-        raise ValueError(f"{path}: missing required derivations {missing}")
-    x = raw.get_data(picks=[names[ch] for ch in CHANNELS])
+    if not missing:
+        x = raw.get_data(picks=[names[ch] for ch in CHANNELS])
+    else:
+        # Referential montage (e.g. chb12_27 "FP1-CS2", chb12_28 "FP1"/"01"): A-B = (A-ref) - (B-ref).
+        electrodes = referential_electrodes(raw.ch_names)
+        pairs = [channel.split("-") for channel in CHANNELS]
+        absent = sorted({e for pair in pairs for e in pair if e not in electrodes})
+        if absent:
+            raise ValueError(f"{path}: missing required derivations {missing} (no referential {absent})")
+        ref = raw.get_data(picks=sorted(set(electrodes.values())))
+        row = {idx: k for k, idx in enumerate(sorted(set(electrodes.values())))}
+        x = np.stack([ref[row[electrodes[a]]] - ref[row[electrodes[b]]] for a, b in pairs])
     return sosfiltfilt(butter(4, [0.5, 50], btype="bandpass", fs=FS, output="sos"), x, axis=-1)
+
+
+REFERENCE_SUFFIXES = {"CS2", "REF", "LE", "AVG"}
+ELECTRODE_ALIASES = {"01": "O1", "02": "O2"}  # chb12 labels O1 as "01"
+
+
+def referential_electrodes(ch_names):
+    """Map electrode name -> channel index for referential recordings (first occurrence wins)."""
+    out = {}
+    for i, name in enumerate(ch_names):
+        label = name.upper().strip()
+        if "-" in label:
+            head, tail = label.split("-", 1)
+            if tail not in REFERENCE_SUFFIXES:
+                continue
+            label = head
+        out.setdefault(ELECTRODE_ALIASES.get(label, label), i)
+    return out
 
 
 def make_windows(signal, seizures):

@@ -41,3 +41,11 @@ def test_full_p1_does_not_use_pretrain_or_train_file_as_test():
     train, tests = split_p1(parse_summary(text))
     assert Path(train.filename).stem == "chb01_03"
     assert [r.filename for r in tests] == ["chb01_04.edf", "chb01_05.edf"]
+
+
+def test_referential_montage_maps_electrodes_and_aliases():
+    from src.data import referential_electrodes
+    cs2 = referential_electrodes(["FP1-CS2", "F7-CS2", "-", "O1-CS2"])
+    assert cs2 == {"FP1": 0, "F7": 1, "O1": 3}
+    plain = referential_electrodes(["FP1", "01", "EKG1-CHIN", "T8-P8"])
+    assert plain == {"FP1": 0, "O1": 1}

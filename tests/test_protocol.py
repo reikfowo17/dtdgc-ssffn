@@ -117,3 +117,29 @@ def test_overlap_split_shares_no_identical_start_but_allows_half_overlap():
     # Some test window starts exactly half a window after a training window (near-duplicate).
     starts = {tuple(map(int, w)) for w in train[0]}
     assert any((i, s + protocol.FS // 2) in starts or (i, s - protocol.FS // 2) in starts for i, s in test[0])
+
+
+def test_lead_skips_first_seizure_without_full_preictal():
+    # Seizure in the first 10 min of the recording has no 60 min preictal: train on the next one.
+    text = SUMMARY.replace("File Name: chb99_01.edf\nFile Start Time: 21:00:00\nFile End Time: 22:00:00\n"
+                           "Number of Seizures in File: 0",
+                           "File Name: chb99_01.edf\nFile Start Time: 21:00:00\nFile End Time: 22:00:00\n"
+                           "Number of Seizures in File: 1\nSeizure Start Time: 600 seconds\n"
+                           "Seizure End Time: 620 seconds")
+    labels = protocol.label_case(protocol.parse_timeline(text))
+    train, test = protocol.split_case(labels)
+    assert labels.lead == 1
+    file_of = [s.filename for s in labels.files]
+    assert {file_of[i] for i, _ in train[4]} == {"chb99_03.edf"}
+    assert {file_of[i] for i, _ in test[4]} == {"chb99_01.edf", "chb99_07.edf"}
+    assert all(len(train[c]) for c in range(5)) and len(test[0])
+
+
+def test_summary_without_clock_times_isolates_files():
+    text = "\n".join(line for line in SUMMARY.splitlines() if "File Start" not in line and "File End" not in line)
+    spans = protocol.parse_timeline(text, {f"chb99_0{i}.edf": 3600 for i in range(1, 8)})
+    gaps = [b.start - (a.start + a.seconds) for a, b in zip(spans, spans[1:])]
+    assert gaps == [protocol.ISOLATED_GAP_S] * 6
+    labels = protocol.label_case(spans)
+    # Preictal never reaches back into the previous file.
+    assert (labels.category["chb99_02.edf"] == 0).all()

@@ -44,6 +44,11 @@ def download_case(case, out, pilot=False, workers=4, everything=False):
     records = load_summary(case_dir)
     if everything:  # the 5-category paper protocol needs interictal/preictal from every file
         names = [record.filename for record in records]
+        # RECORDS also lists seizure-free EDFs that some summaries omit (chb24).
+        fetch(f"{BASE}/RECORDS", case_dir / "RECORDS")
+        listed = [line.split("/", 1)[1] for line in (case_dir / "RECORDS").read_text().split()
+                  if line.startswith(f"{case}/")]
+        names += [name for name in listed if name not in names]
     else:
         train, tests = split_p1(records, pilot=pilot)
         names = [record.filename for record in (train, *tests)]
