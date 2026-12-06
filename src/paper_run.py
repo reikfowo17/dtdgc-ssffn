@@ -210,11 +210,8 @@ def main(argv=None):
     listed = {s.filename for s in parse_timeline(text)}
     # EDFs absent from the summary (chb24) are seizure-free recordings without clock times.
     for extra in sorted(p.name for p in args.case_dir.glob(f"{case}_*.edf") if p.name not in listed):
-        text += f"
-File Name: {extra}
-Number of Seizures in File: 0
-"
-    names = [s.filename for s in parse_timeline(text)]
+        text += "\n".join(("", f"File Name: {extra}", "Number of Seizures in File: 0", ""))
+    names =[s.filename for s in parse_timeline(text)]
     present = [n for n in names if (args.case_dir / n).is_file()]
     if present != names:
         raise FileNotFoundError(f"Missing EDFs: {sorted(set(names) - set(present))[:5]}...")

@@ -35,7 +35,7 @@ def worker(gpu, jobs, args, extra, failures):
             log(f"[gpu{gpu}] {case}: already done")
             continue
         started = time.time()
-        fetch = subprocess.run([sys.executable, "-m", "src.download", "--case", case, "--out", str(args.data_dir),
+        fetch = subprocess.CompletedProcess([], 0, "", "") if args.no_download else subprocess.run([sys.executable, "-m", "src.download", "--case", case, "--out", str(args.data_dir),
                                 "--all", "--workers", "8"], capture_output=True, text=True)
         if fetch.returncode:
             failures.append((case, "download", fetch.stderr[-800:]))
@@ -47,7 +47,7 @@ def worker(gpu, jobs, args, extra, failures):
                 continue
             t0 = time.time()
             cmd = [sys.executable, "-m", "src.paper_run", "--case-dir", str(args.data_dir / case),
-                   "--task", str(task), "--device", f"cuda:{gpu}", "--log-every", "0",
+                   "--task", str(task), "--device", args.device if args.device == "cpu" else f"cuda:{gpu}", "--log-every", "0",
                    "--output", str(report), *extra]
             run = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
             if run.returncode:
@@ -93,6 +93,8 @@ def main(argv=None):
     p.add_argument("--data-dir", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--keep-data", action="store_true")
+    p.add_argument("--no-download", action="store_true", help="Use EDFs already in --data-dir")
+    p.add_argument("--device", default="cuda", help="cuda (one worker per GPU) or cpu (local checks)")
     args = p.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
     jobs = queue.Queue()

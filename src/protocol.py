@@ -53,7 +53,7 @@ def parse_timeline(text, seconds=None):
 
     `seconds` optionally maps filename -> true number of complete windows (from the EDF).
     """
-    parts = re.split(r"(?mi)^File Name:\s*(chb\w+\.edf)\s*$", text)
+    parts = re.split(r"(?mi)^File Name:\s*(chb[\w+]+\.edf)\s*$", text)
     spans, offset, previous = [], 0, None
     for filename, body in zip(parts[1::2], parts[2::2], strict=True):
         start = re.search(r"(?mi)^File Start Time:\s*(\d+:\d\d:\d\d)", body)

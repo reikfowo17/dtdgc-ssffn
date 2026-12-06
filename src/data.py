@@ -21,7 +21,7 @@ class Record:
 
 def parse_summary(text):
     """Read PhysioNet summaries with numbered or unnumbered seizure labels."""
-    parts = re.split(r"(?mi)^File Name:\s*(chb\w+\.edf)\s*$", text)
+    parts = re.split(r"(?mi)^File Name:\s*(chb[\w+]+\.edf)\s*$", text)
     result = []
     for filename, body in zip(parts[1::2], parts[2::2], strict=True):
         count = re.search(r"(?mi)^Number of Seizures in File:\s*(\d+)", body)
@@ -57,7 +57,7 @@ def edf_source(path, fetch_missing=False):
     if not fetch_missing:
         raise FileNotFoundError(f"Missing EDF: {path}")
     case = path.parent.name
-    if not re.fullmatch(r"chb\d{2}", case) or not re.fullmatch(rf"{case}_\w+\.edf", path.name):
+    if not re.fullmatch(r"chb\d{2}", case) or not re.fullmatch(rf"{case}_[\w+]+\.edf", path.name):
         raise ValueError(f"Not a CHB-MIT path: {path}")
     base = "https://physionet-open.s3.amazonaws.com/chbmit/1.0.0"
     with TemporaryDirectory(prefix="dtdgc-edf-") as temp:
