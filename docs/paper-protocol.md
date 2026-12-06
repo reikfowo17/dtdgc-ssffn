@@ -126,3 +126,15 @@ and ictal test accuracy is 8% (2-class). Ictal recognition tracks the number of 
 ictal seconds (chb06 39 → 8%, chb10 69 → 62%, chb09 127 → 96%, chb08 379 → 89%).
 From part 2 on, reports also contain per-class precision/recall (incl. ictal), the training seizure
 index and a category × predicted-class confusion matrix.
+
+### Table 1 part 2a (chb01, chb02) — `results/11-table1-part2a-t4x2/`
+
+| Case | 2-class Acc | 3-class Acc | 5-class Acc | Paper Acc 2/3/5 | Ictal precision, balanced (2/3/5) |
+|---|---|---|---|---|---|
+| chb01 | 95.10 | 80.09 | 46.82 | 99.65 / 99.02 / 97.73 | 94.06 / 90.55 / 89.18 |
+| chb02 | 96.76 | 65.07 | 39.09 | 99.59 / 99.22 / 98.14 | 92.60 / 87.53 / 83.20 |
+
+chb01 reproduces the earlier v4b run exactly (determinism check passed).
+**Mean over 9 cases** (Acc / Pre / F1 / AUC / Sen): 2-class 92.86 / 92.02 / 86.12 / 94.28 / 84.65;
+3-class 61.94 / 66.69 / 60.62 / 76.30 / 61.06; 5-class 37.53 / 40.03 / 35.86 / 66.70 / 37.53.
+Ictal precision on the natural distribution is 3–13 % (interictal outnumbers ictal ~250–650×).

@@ -7,7 +7,7 @@ train trên cơn đầu, 400 cửa sổ/nhóm, Adam, 200 epoch, ~1.4M tham số)
 
 ## Kết quả
 - chb01 (3 seed): 2 lớp ~95.5, 3 lớp ~80.7, 5 lớp ~46.9 (bài báo 99.65 / 99.02 / 97.73).
-- Table 1, 7 bệnh nhân: 91.99 / 58.90 / 35.98 (bài báo 99.59 / 99.16 / 98.55).
+- Table 1, 9 bệnh nhân: 92.86 / 61.94 / 37.53 (bài báo ~99.6 / ~99.1 / ~98.5).
 - Kể cả cố ý rò rỉ dữ liệu (v5, A) chb01 vẫn chỉ 97.35 / 87.24 / 55.84.
 
 ## Đã thử
