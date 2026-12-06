@@ -7,11 +7,17 @@ import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import quote
 from urllib.request import urlopen
 
 from .data import load_summary, split_p1
 
 BASE = "https://physionet-open.s3.amazonaws.com/chbmit/1.0.0"
+
+
+def edf_url(case, name):
+    """S3 decodes '+' in a path as a space, so 'chb02_16+.edf' must be sent as 'chb02_16%2B.edf'."""
+    return f"{BASE}/{case}/{quote(name)}"
 
 
 def fetch(url, target, retries=3):
@@ -54,7 +60,7 @@ def download_case(case, out, pilot=False, workers=4, everything=False):
         names = [record.filename for record in (train, *tests)]
 
     def one(name):
-        status = fetch(f"{BASE}/{case}/{name}", case_dir / name)
+        status = fetch(edf_url(case, name), case_dir / name)
         print(f"{status}: {name}", file=sys.stderr, flush=True)
 
     with ThreadPoolExecutor(workers) as pool:

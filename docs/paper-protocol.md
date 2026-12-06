@@ -104,3 +104,25 @@ Table 1 is reproduced with the stated seizure-wise protocol (v4b configuration) 
   isolated (no cross-file preictal) and the RECORDS-only files are added as seizure-free.
 - Referential-montage files (chb12_27 "-CS2", chb12_28 plain with "01" for O1) are re-referenced to the
   18 bipolar channels by subtraction.
+
+## Table 1 reproduction (v4b configuration, seizure-wise split, balanced test, macro %, seed 7)
+
+Part 1 (Kaggle T4 x2, `results/10-table1-part1-t4x2/`; chb02 failed to download `chb02_16+.edf`
+because '+' was not URL-encoded — fixed, rerun in part 2). Acc / Pre / F1 / AUC / Sen:
+
+| Case | 2-class | 3-class | 5-class | Paper Acc 2/3/5 |
+|---|---|---|---|---|
+| chb03 | 92.33 / 91.31 / 89.33 / 97.38 / 87.75 | 64.22 / 67.70 / 66.56 / 78.85 / 68.43 | 50.46 / 50.46 / 49.03 / 71.53 / 50.46 | 99.68 / 99.39 / 99.18 |
+| chb05 | 97.27 / 97.70 / 95.55 / 98.40 / 93.72 | 67.28 / 64.16 / 63.80 / 77.98 / 63.49 | 36.01 / 34.53 / 34.32 / 66.48 / 36.01 | 99.77 / 98.69 / 98.05 |
+| chb06 | 80.96 / 76.15 / 52.04 / 71.38 / 53.70 | 37.56 / 46.52 / 33.15 / 56.99 / 35.37 | 19.56 / 26.73 / 16.13 / 52.51 / 19.56 | 99.63 / 99.22 / 98.36 |
+| chb07 | 88.16 / 89.85 / 76.62 / 92.21 / 71.89 | 50.44 / 61.81 / 53.25 / 73.86 / 55.02 | 31.83 / 35.42 / 30.33 / 64.10 / 31.83 | 99.92 / 99.79 / 98.20 |
+| chb08 | 96.33 / 95.00 / 94.16 / 98.53 / 93.38 | 82.86 / 88.01 / 75.49 / 90.61 / 73.51 | 44.10 / 47.22 / 41.16 / 71.44 / 44.10 | 99.80 / 99.65 / 99.24 |
+| chb09 | 96.92 / 94.26 / 95.32 / 98.36 / 96.49 | 77.75 / 73.12 / 71.46 / 81.27 / 70.95 | 41.27 / 42.75 / 38.65 / 70.70 / 41.27 | 99.33 / 98.57 / 97.85 |
+| chb10 | 91.94 / 94.07 / 85.27 / 95.81 / 80.58 | 32.21 / 52.14 / 39.67 / 57.72 / 40.33 | 28.58 / 36.44 / 29.06 / 62.04 / 28.58 | 98.98 / 98.84 / 98.98 |
+| **Mean (7)** | 91.99 / 91.19 / 84.04 / 93.15 / 82.50 | 58.90 / 64.78 / 57.62 / 73.90 / 58.16 | 35.98 / 39.08 / 34.10 / 65.54 / 35.98 | 99.59 / 99.16 / 98.55 |
+
+Weakest case chb06: the training seizure gives only 39 distinct ictal seconds (resampled to 400),
+and ictal test accuracy is 8% (2-class). Ictal recognition tracks the number of distinct training
+ictal seconds (chb06 39 → 8%, chb10 69 → 62%, chb09 127 → 96%, chb08 379 → 89%).
+From part 2 on, reports also contain per-class precision/recall (incl. ictal), the training seizure
+index and a category × predicted-class confusion matrix.

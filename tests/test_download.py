@@ -37,3 +37,8 @@ def test_download_fetches_only_p1_files_and_reuses_cache(tmp_path, monkeypatch):
     assert len(urls) == 4
     download.download_case("chb01", tmp_path, workers=1)
     assert len(urls) == 4
+
+
+def test_plus_sign_in_edf_name_is_url_encoded():
+    assert download.edf_url("chb02", "chb02_16+.edf").endswith("/chb02/chb02_16%2B.edf")
+    assert download.edf_url("chb01", "chb01_03.edf").endswith("/chb01/chb01_03.edf")

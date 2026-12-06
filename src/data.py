@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import quote
 from urllib.request import urlretrieve
 
 import numpy as np
@@ -62,7 +63,7 @@ def edf_source(path, fetch_missing=False):
     base = "https://physionet-open.s3.amazonaws.com/chbmit/1.0.0"
     with TemporaryDirectory(prefix="dtdgc-edf-") as temp:
         staged = Path(temp) / path.name
-        urlretrieve(f"{base}/{case}/{path.name}", staged)
+        urlretrieve(f"{base}/{case}/{quote(path.name)}", staged)  # '+' must be %2B on S3
         yield staged
 
 

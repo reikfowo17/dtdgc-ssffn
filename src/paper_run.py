@@ -162,6 +162,12 @@ def metrics(probs, y, num_classes):
     if num_classes == 2 and len(present) == 2:
         out.update({"precision_seizure": precision[1], "sensitivity_seizure": recall[1],
                     "f1_seizure": f1[1], "auc_seizure": aucs[1]})
+    ictal = num_classes - 1  # ictal is the last class in every task map
+    if ictal in present:
+        j = present.index(ictal)
+        out.update({"precision_ictal": precision[j], "sensitivity_ictal": recall[j], "f1_ictal": f1[j]})
+    out["per_class"] = {str(k): {"precision": precision[j], "sensitivity": recall[j], "f1": f1[j]}
+                        for j, k in enumerate(present)}
     return out
 
 
@@ -223,6 +229,7 @@ def main(argv=None):
         starts, sampling = sample_training(labels, train_pool, args.seed)
         test_pool = exclude_training(test_pool, starts)
         test_pool = {c: [(i, s * FS) for i, s in rows] for c, rows in test_pool.items()}
+        sampling["lead_seizure_index"] = labels.lead
     task_map = np.array(TASK_MAPS[args.task])
     normalizer = Normalizer(args.norm)
     clips, cats = load_training(args.case_dir, labels, starts, normalizer)
@@ -244,6 +251,10 @@ def main(argv=None):
            "test_natural": metrics(probs, task_map[test_cats], args.task),
            "test_balanced": balanced(probs, test_cats, task_map, args.task, args.eval_repeats, args.seed),
            "test_per_category_accuracy": {CATEGORIES[c]: float((probs[test_cats == c].argmax(1) == task_map[c]).mean())
+                                          for c in range(5) if (test_cats == c).any()},
+           # rows: the 5 window categories; columns: predicted task class (natural distribution)
+           "test_confusion_by_category": {CATEGORIES[c]: np.bincount(probs[test_cats == c].argmax(1),
+                                                                     minlength=args.task).tolist()
                                           for c in range(5) if (test_cats == c).any()}}
     report = json.dumps(out, indent=2, allow_nan=False)
     if args.output:
