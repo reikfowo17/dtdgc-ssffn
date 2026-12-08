@@ -19,6 +19,10 @@ class MAGSCN(nn.Module):
         primary = F.gelu(self.primary(x))
         ghost = F.gelu(self.pointwise(self.depthwise(primary)))
         shuffled = torch.stack((primary, ghost), dim=2).flatten(1, 2)
+        length, width = shuffled.shape[-1], self.pool.output_size
+        if length % width == 0:
+            # Identical to adaptive pooling here, but its CUDA backward is deterministic.
+            return F.avg_pool1d(shuffled, length // width)
         return self.pool(shuffled)
 
 
@@ -50,7 +54,7 @@ class SSFFN(nn.Module):
 
 
 class DTDGCSSFFN(nn.Module):
-    def __init__(self, width=32, features=16):
+    def __init__(self, width=32, features=16, num_classes=2):
         super().__init__()
         if width < 1 or features < 2 or features % 2:
             raise ValueError("width must be positive and features must be positive and even")
@@ -60,7 +64,7 @@ class DTDGCSSFFN(nn.Module):
         self.spatial = MAGSCN(channels, features, width)
         self.spectral = DTDGCN(256, width, features)
         self.fusion = SSFFN(features, width)
-        self.classifier = nn.Linear(2 * features * width, 2)
+        self.classifier = nn.Linear(2 * features * width, num_classes)
 
     def forward(self, x):
         if x.ndim != 3 or x.shape[1:] != (len(CHANNELS), 256):
