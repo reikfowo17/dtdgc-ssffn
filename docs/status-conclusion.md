@@ -17,3 +17,8 @@ lr (0.01, 1e-3, 1e-4), grad-clip, batch 32/64, 3 kiểu chuẩn hoá, 3 seed, ch
 Lịch lr/warmup/weight decay/early stopping; class weighting/augment ictal; biến thể tiền xử lý (notch, độ dài
 cửa sổ); định nghĩa postictal/guard khác; biến thể kiến trúc (CWT, kernel ModernTCN); baseline đơn giản
 (EEGNet/TCN, Fig. 7) để biết khoảng cách do mô hình hay do protocol; Table 1 còn 17 bệnh nhân.
+
+## Cập nhật 2026-12-09: v6 theo thư tác giả
+- Áp cả 4 điểm trong thư: gộp cơn < 1 h (train 03 + 04), nhiễu Gauss, CWT 150 scale, test 500 s từ 15/21/26.
+- chb01, 2 lớp, test kiểu tác giả: v4b 95.64 → v6 95.94 Acc (bài báo 99.65); vẫn trong dao động seed của v4b.
+- Cơn chb01_15 chỉ nhận ra 32–50 %; khoảng cách còn lại 3.7 Acc / 5.6 F1 / 7.7 Sen. Chi tiết: `results/12-v6-chb01-t4x2/summary.md`.

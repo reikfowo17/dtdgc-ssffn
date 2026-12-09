@@ -41,6 +41,7 @@ class CaseLabels:
     event: dict = field(default_factory=dict)  # filename -> int16 seizure index or -1
     seizures: list = field(default_factory=list)  # absolute (onset, offset), sorted
     lead: int = 0  # index of the training seizure, set by split_case
+    lead_set: list = field(default_factory=list)  # seizures of the training episode, set by split_case
 
 
 def _clock(text):
@@ -122,13 +123,29 @@ def _windows(labels, mask_fn):
     return out
 
 
-def split_case(labels, interictal_guard_s=3600, mode="chronological"):
+def episodes(seizures, gap_s):
+    """Group sorted seizures into episodes: a seizure starting < gap_s after the previous seizure's
+    offset joins its episode (author's reply: seizures within 1 h are treated as one episode).
+    gap_s = 0 keeps every seizure on its own."""
+    groups = []
+    for k, (onset, _) in enumerate(seizures):
+        if groups and gap_s > 0 and onset - seizures[groups[-1][-1]][1] < gap_s:
+            groups[-1].append(k)
+        else:
+            groups.append([k])
+    return groups
+
+
+def split_case(labels, interictal_guard_s=3600, mode="chronological", episode_gap_s=0):
     """Train-side and test-side window pools (1 s grid), keyed by category.
 
     mode="random" is a LEAKAGE UPPER BOUND, not the paper's stated protocol: every seizure's
     windows (and all interictal) form one pool per category; training draws from it and the test
     keeps every window not covered by a training clip (see exclude_training), so temporally
     adjacent seconds of the same seizure/hour appear on both sides.
+
+    episode_gap_s > 0 (v6): the training event is the whole episode containing the lead seizure
+    (e.g. chb01_03 + chb01_04, 34 min apart); none of its seizures is tested.
     """
     if len(labels.seizures) < 2:
         raise ValueError("Paper protocol needs at least two seizures (one train, one test)")
@@ -139,11 +156,14 @@ def split_case(labels, interictal_guard_s=3600, mode="chronological"):
         raise ValueError(f"Unknown split mode: {mode}")
     lead = choose_lead(labels)
     labels.lead = lead
-    pre_start = labels.seizures[lead][0] - PREICTAL_S
+    group = next(g for g in episodes(labels.seizures, episode_gap_s) if lead in g)
+    labels.lead_set = group
+    members = np.array(group)
+    pre_start = labels.seizures[group[0]][0] - PREICTAL_S
     train, test = {}, {}
     for c in range(1, 5):
-        train[c] = _windows(labels, lambda cat, ev, t, c=c: (cat == c) & (ev == lead))
-        test[c] = _windows(labels, lambda cat, ev, t, c=c: (cat == c) & (ev >= 0) & (ev != lead))
+        train[c] = _windows(labels, lambda cat, ev, t, c=c: (cat == c) & np.isin(ev, members))
+        test[c] = _windows(labels, lambda cat, ev, t, c=c: (cat == c) & (ev >= 0) & ~np.isin(ev, members))
     interictal = sorted(_windows(labels, lambda cat, ev, t: cat == 0),
                         key=lambda w: labels.files[w[0]].start + w[1])
     if not interictal:
@@ -205,6 +225,40 @@ def sample_training(labels, pool, seed, target=TARGET):
         info[CATEGORIES[c]] = {"pool_1s": len(grid), "unique": int(min(len(candidates), target)),
                                "with_replacement": int(repeats)}
     return starts, info
+
+
+def replacement_mask(starts, info):
+    """True for the training clips that sample_training drew WITH replacement (the last rows of a
+    short category); v6 turns these duplicates into new samples by adding Gaussian noise."""
+    out = {}
+    for c, rows in starts.items():
+        mask = np.zeros(len(rows), dtype=bool)
+        repeats = info[CATEGORIES[c]]["with_replacement"]
+        if repeats:
+            mask[-repeats:] = True
+        out[c] = mask
+    return out
+
+
+def author_test_pools(labels, filenames):
+    """Author-style test (reply of 2026-12-07): windows of the given EDFs on a 1 s grid, split into
+    ictal and non-seizure pools. Non-seizure = every other complete window of those files, whatever
+    our labelling calls it (preictal, interictal or post-ictal exclusion), because the author draws
+    the 400 s 'non-seizure period' from the same recordings. Returns {category: [(file, start sample)]}
+    for the non-seizure categories found plus 4 for ictal."""
+    index = {s.filename: i for i, s in enumerate(labels.files)}
+    missing = [f for f in filenames if f not in index]
+    if missing:
+        raise ValueError(f"Author test files not in this case: {missing}")
+    pools = {}
+    for name in filenames:
+        i = index[name]
+        category = labels.category[name]
+        for c in np.unique(category):
+            pools.setdefault(int(c), []).extend((i, int(s) * FS) for s in np.flatnonzero(category == c))
+    if not pools.get(4):
+        raise ValueError("Author test files contain no ictal window")
+    return pools
 
 
 def exclude_training(test, starts):

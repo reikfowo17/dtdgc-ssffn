@@ -138,3 +138,31 @@ chb01 reproduces the earlier v4b run exactly (determinism check passed).
 **Mean over 9 cases** (Acc / Pre / F1 / AUC / Sen): 2-class 92.86 / 92.02 / 86.12 / 94.28 / 84.65;
 3-class 61.94 / 66.69 / 60.62 / 76.30 / 61.06; 5-class 37.53 / 40.03 / 35.86 / 66.70 / 37.53.
 Ictal precision on the natural distribution is 3–13 % (interictal outnumbers ictal ~250–650×).
+
+## v6 — author's reply (2026-12-07), chb01 binary — `results/12-v6-chb01-t4x2/`
+
+The author (Rui Ma) did not share code but clarified the protocol. The v6 options below implement the
+reply; every default keeps v1–v5 unchanged.
+
+| Option | Author's reply | Implementation (assumption in *italics*) |
+|---|---|---|
+| `--episode-gap-s 3600` | seizures within 1 h are one episode; chb01 trains on chb01_03 + chb01_04 | seizure joins the episode if onset − previous offset < 3600 s; the lead seizure's whole episode is trained, never tested |
+| `--noise-aug 0.1` | overlapping windows + Gaussian white noise when data are short | white noise on the with-replacement draws after z-score; *σ = 0.1 (level not given)* |
+| `--cwt scales150` | "wavelet scale is set to 150"; FC compresses scales after band segmentation | *pywt totalscal recipe*: f = 256·k/300, k = 2..150 → 57 in-band scales (3/5/5/21/23); one Linear(scales→1) per band, initialised to the mean |
+| `--author-test-files` | test = 500 s randomly selected from chb01_15/21/26, 400 s non-seizure, 1 s window; F1 per label then averaged | 100 ictal + 400 non-seizure windows (any non-ictal second of those files) on a 1 s grid, 10 draws, macro metrics |
+
+Run (Kaggle T4 x2, `kaggle/dtdgc_ssffn_v6_chb01_t4x2.ipynb`, seed 7, v4b settings). Acc / Pre / F1 / AUC / Sen, %:
+
+| Run | Strict balanced test | Author-style 500 s test (mean of 10 draws) | Ictal Sen strict / author |
+|---|---|---|---|
+| R0 = v4b | 95.10 / 94.69 / 91.90 / 98.26 / 89.66 | 95.64 / 95.82 / 92.77 / 98.63 / 90.38 | 80.60 / 81.60 |
+| R1 = v4b + episode 1 h + noise | 94.46 / 93.39 / 90.88 / 97.80 / 88.84 | 95.04 / 95.18 / 91.70 / 98.73 / 89.06 | 79.47 / 79.10 |
+| R2 = R1 + CWT scales150 | 95.40 / 94.10 / 92.57 / 98.26 / 91.22 | 95.94 / 95.70 / 93.35 / 98.73 / 91.42 | 84.27 / 83.90 |
+| paper Table 1 | — | 99.65 / 98.90 / 98.94 / 99.90 / 99.15 | — |
+
+R0 reproduces v4b exactly. The author-style test is only ~0.5 points easier than ours; 58% of its non-seizure
+pool is post-ictal (excluded from our strict test). Training on chb01_03 + chb01_04 with noise (R1) does not help.
+R2 is the best of the three but stays inside v4b's seed range (Acc 95.10–95.89), so the CWT change is not
+established. Seizure chb01_15 (in the author's test files) is detected at 32–50 % in every run; the others at
+70–94 %. With every point of the reply applied, the gap on the author's own test is 3.7 Acc / 5.6 F1 / 7.7 Sen
+points. Untested: paper lr 0.01 with another recipe, official ModernTCN, exact A_H/A_V, noise level, seeds 11/13.

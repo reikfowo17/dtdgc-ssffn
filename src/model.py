@@ -54,7 +54,7 @@ class SSFFN(nn.Module):
 
 
 class DTDGCSSFFN(nn.Module):
-    def __init__(self, width=32, features=16, num_classes=2):
+    def __init__(self, width=32, features=16, num_classes=2, cwt="three"):
         super().__init__()
         if width < 1 or features < 2 or features % 2:
             raise ValueError("width must be positive and features must be positive and even")
@@ -62,7 +62,7 @@ class DTDGCSSFFN(nn.Module):
         self.channel_gate = nn.Sequential(nn.Linear(channels, channels), nn.GELU(),
                                           nn.Linear(channels, channels), nn.Sigmoid())
         self.spatial = MAGSCN(channels, features, width)
-        self.spectral = DTDGCN(256, width, features)
+        self.spectral = DTDGCN(256, width, features, cwt)
         self.fusion = SSFFN(features, width)
         self.classifier = nn.Linear(2 * features * width, num_classes)
 
