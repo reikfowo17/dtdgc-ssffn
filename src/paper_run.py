@@ -46,13 +46,14 @@ class Normalizer:
 
     def fit(self, clips):
         if self.mode == "train":
-            self.mean = clips.mean(axis=(0, 2))[:, None]
-            self.std = clips.std(axis=(0, 2))[:, None].clip(min=1e-12)
+            axes = (0, 1, 3) if clips.ndim == 4 else (0, 2)
+            self.mean = clips.mean(axis=axes)[:, None]
+            self.std = clips.std(axis=axes)[:, None].clip(min=1e-12)
 
     def __call__(self, clips, stats=None):
         if self.mode == "window":
-            mean = clips.mean(axis=2, keepdims=True)
-            std = clips.std(axis=2, keepdims=True).clip(min=1e-12)
+            mean = clips.mean(axis=-1, keepdims=True)
+            std = clips.std(axis=-1, keepdims=True).clip(min=1e-12)
         elif self.mode == "record":
             mean, std = stats
         else:
@@ -82,9 +83,14 @@ def load_training(case_dir, labels, starts, normalizer, fetch_missing=False):
     return clips.astype(np.float32), cats
 
 
-def train(clips, targets, args, device, num_classes):
+def train(clips, targets, args, device, num_classes, on_epoch=None, model=None):
+    """Train a new model, or continue training `model` (fine-tuning) when one is given."""
     seed_everything(args.seed)
-    model = DTDGCSSFFN(args.width, args.features, num_classes).to(device)
+    if model is None:
+        model = DTDGCSSFFN(args.width, args.features, num_classes, cwt=getattr(args, "cwt", "legacy"),
+                           temporal=getattr(args, "temporal", "legacy"),
+                           context_s=getattr(args, "context_s", 1))
+    model = model.to(device)
     loader = DataLoader(TensorDataset(torch.from_numpy(clips), torch.from_numpy(targets)),
                         batch_size=args.batch_size, shuffle=True,
                         generator=torch.Generator().manual_seed(args.seed))
@@ -107,6 +113,8 @@ def train(clips, targets, args, device, num_classes):
         if args.log_every and ((epoch + 1) % args.log_every == 0 or epoch + 1 == args.epochs):
             log(f"epoch {epoch + 1}/{args.epochs} loss={history[-1]:.4f} "
                 f"elapsed={time.perf_counter() - started:.0f}s")
+        if on_epoch is not None:
+            on_epoch(epoch + 1, model)
     return model, history, time.perf_counter() - started
 
 

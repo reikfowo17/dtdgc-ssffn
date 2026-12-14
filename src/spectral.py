@@ -33,6 +33,47 @@ class MorletBank(nn.Module):
         return coefficients.abs().unflatten(1, (5, -1)).mean(dim=2)
 
 
+PAPER_BANDS = ((0.5, 4), (4, 8), (8, 12), (12, 30), (30, 50))  # Ma et al., "DTDGCN" section
+TOTAL_SCALES = 150  # Rui Ma (author reply): "The wavelet scale is set to 150"
+
+
+def scale_frequencies(total=TOTAL_SCALES, fs=256):
+    """Linear frequency grid of the common `totalscal` CWT recipe (scales = 2*fc*total / k):
+    f_k = k * fs / (2 * total), k = 1..total, i.e. 0.85 Hz to the Nyquist frequency at 256 Hz.
+    ASSUMPTION: the author confirmed only the number 150, not how the scales were spaced."""
+    return torch.arange(1, total + 1, dtype=torch.float64) * fs / (2 * total)
+
+
+class ScaleBank(nn.Module):
+    """cmor3-3 CWT on 150 scales; within each paper band an FC layer compresses the scale axis."""
+
+    def __init__(self, samples=256, fs=256, total=TOTAL_SCALES):
+        super().__init__()
+        frequencies = scale_frequencies(total, fs)
+        groups = [((frequencies >= lo) & (frequencies < hi)).nonzero().flatten() for lo, hi in PAPER_BANDS]
+        if any(not len(g) for g in groups):
+            raise ValueError("Every band needs at least one CWT scale")
+        used = torch.cat(groups)
+        self.sizes = [len(g) for g in groups]
+        tau = torch.arange(1 - samples, samples, dtype=torch.float32)
+        scale = (3 * fs / frequencies[used].float())[:, None]
+        u = tau / scale
+        kernel = torch.exp(-u.square() / 3 + 6j * torch.pi * u) / (math.sqrt(3 * math.pi) * scale.sqrt())
+        self.fft_size = 1 << (3 * samples - 3).bit_length()
+        self.register_buffer("kernels", torch.fft.fft(kernel, n=self.fft_size))
+        self.register_buffer("frequencies", frequencies[used].float())
+        self.compress = nn.ModuleList(nn.Linear(n, 1) for n in self.sizes)
+        self.samples = samples
+
+    def forward(self, x):
+        spectrum = torch.fft.fft(x, n=self.fft_size)
+        coefficients = torch.fft.ifft(spectrum[:, None] * self.kernels[None, :, None])
+        magnitude = coefficients[..., self.samples - 1:2 * self.samples - 1].abs()  # (B, scales, C, T)
+        bands = magnitude.split(self.sizes, dim=1)
+        return torch.stack([fc(b.movedim(1, -1)).squeeze(-1) for fc, b in zip(self.compress, bands, strict=True)],
+                           dim=1)
+
+
 class DualTopologyGraph(nn.Module):
     def __init__(self, width):
         super().__init__()
@@ -47,9 +88,11 @@ class DualTopologyGraph(nn.Module):
 
 
 class DTDGCN(nn.Module):
-    def __init__(self, samples, width, features):
+    def __init__(self, samples, width, features, cwt="legacy"):
         super().__init__()
-        self.cwt = MorletBank(samples)
+        if cwt not in ("legacy", "scales150"):
+            raise ValueError(f"Unknown CWT variant: {cwt}")
+        self.cwt = MorletBank(samples) if cwt == "legacy" else ScaleBank(samples)
         self.embeddings = nn.ModuleList(
             nn.Sequential(nn.Linear(samples, width), nn.GELU(), nn.Linear(width, width), nn.GELU())
             for _ in BAND_FREQUENCIES

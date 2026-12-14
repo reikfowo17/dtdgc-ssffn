@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import quote
 from urllib.request import urlretrieve
 
 import numpy as np
@@ -57,12 +58,12 @@ def edf_source(path, fetch_missing=False):
     if not fetch_missing:
         raise FileNotFoundError(f"Missing EDF: {path}")
     case = path.parent.name
-    if not re.fullmatch(r"chb\d{2}", case) or not re.fullmatch(rf"{case}_\w+\.edf", path.name):
+    if not re.fullmatch(r"chb\d{2}", case) or not re.fullmatch(rf"{case}[a-c]?_\w+\+?\.edf", path.name):
         raise ValueError(f"Not a CHB-MIT path: {path}")
     base = "https://physionet-open.s3.amazonaws.com/chbmit/1.0.0"
     with TemporaryDirectory(prefix="dtdgc-edf-") as temp:
         staged = Path(temp) / path.name
-        urlretrieve(f"{base}/{case}/{path.name}", staged)
+        urlretrieve(f"{base}/{case}/{quote(path.name)}", staged)
         yield staged
 
 
@@ -96,7 +97,12 @@ def read_local_edf(path):
         ref = raw.get_data(picks=sorted(set(electrodes.values())))
         row = {idx: k for k, idx in enumerate(sorted(set(electrodes.values())))}
         x = np.stack([ref[row[electrodes[a]]] - ref[row[electrodes[b]]] for a, b in pairs])
-    return sosfiltfilt(butter(4, [0.5, 50], btype="bandpass", fs=FS, output="sos"), x, axis=-1)
+    # Filter one channel at a time into float32 to keep peak memory near one channel of float64 copies.
+    sos = butter(4, [0.5, 50], btype="bandpass", fs=FS, output="sos")
+    out = np.empty(x.shape, dtype=np.float32)
+    for i in range(len(x)):
+        out[i] = sosfiltfilt(sos, x[i])
+    return out
 
 
 REFERENCE_SUFFIXES = {"CS2", "REF", "LE", "AVG"}
