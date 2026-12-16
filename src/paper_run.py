@@ -1,7 +1,3 @@
-"""Train/evaluate DTDGC-SSFFN on one CHB-MIT case with the paper's 2/3/5-class protocol.
-
-    python -m src.paper_run --case-dir /tmp/chbmit/chb01 --task 2 --output out.json
-"""
 import argparse
 import json
 import sys
@@ -13,10 +9,10 @@ import torch
 from scipy.stats import rankdata
 from torch.utils.data import DataLoader, TensorDataset
 
-from .cli import environment, resolve_device, seed_everything
+from .runtime import environment, resolve_device, seed_everything
 from .data import FS, read_edf
-from .model import DTDGCSSFFN
-from .protocol import (CATEGORIES, TASK_MAPS, exclude_training, label_case, overlap_80_20_split,
+from .models import DTDGCSSFFN, EEGNet
+from .paper_protocol import (CATEGORIES, TASK_MAPS, exclude_training, label_case, overlap_80_20_split,
                        overlap_split, parse_timeline, sample_training, split_case)
 
 
@@ -39,7 +35,6 @@ class Normalizer:
         self.mode, self.mean, self.std = mode, None, None
 
     def record(self, signal):
-        """Per-file statistics (label-free) for --norm record."""
         if self.mode != "record":
             return None
         return signal.mean(axis=1, keepdims=True), signal.std(axis=1, keepdims=True).clip(min=1e-12)
@@ -84,12 +79,14 @@ def load_training(case_dir, labels, starts, normalizer, fetch_missing=False):
 
 
 def train(clips, targets, args, device, num_classes, on_epoch=None, model=None):
-    """Train a new model, or continue training `model` (fine-tuning) when one is given."""
     seed_everything(args.seed)
-    if model is None:
+    if model is None and getattr(args, "arch", "dtdgc") == "eegnet":
+        model = EEGNet(num_classes=num_classes)
+    elif model is None:
         model = DTDGCSSFFN(args.width, args.features, num_classes, cwt=getattr(args, "cwt", "legacy"),
                            temporal=getattr(args, "temporal", "legacy"),
-                           context_s=getattr(args, "context_s", 1))
+                           context_s=getattr(args, "context_s", 1),
+                           stem=getattr(args, "stem", None), context=getattr(args, "context", None))
     model = model.to(device)
     loader = DataLoader(TensorDataset(torch.from_numpy(clips), torch.from_numpy(targets)),
                         batch_size=args.batch_size, shuffle=True,
@@ -129,7 +126,7 @@ def predict(case_dir, labels, test, model, normalizer, args, device):
     for i, rows in sorted(by_file.items()):
         signal = read_edf(case_dir / labels.files[i].filename)
         stats = normalizer.record(signal)
-        offsets = np.array([s for s, _ in rows])  # start samples
+        offsets = np.array([s for s, _ in rows])
         for j in range(0, len(rows), args.eval_batch_size):
             part = offsets[j:j + args.eval_batch_size]
             clips = np.stack([signal[:, s:s + FS] for s in part])
@@ -174,7 +171,6 @@ def metrics(probs, y, num_classes):
 
 
 def balanced(probs, cats, task_map, num_classes, repeats, seed):
-    """Equal windows per present category (as the paper builds its 400-per-category sets)."""
     present = [c for c in range(5) if (cats == c).any()]
     n = min(int((cats == c).sum()) for c in present)
     rng = np.random.default_rng(seed)
@@ -190,7 +186,6 @@ def balanced(probs, cats, task_map, num_classes, repeats, seed):
 
 
 def balanced_by_class(probs, y, num_classes, repeats, seed):
-    """Equal windows per present target class (1:1 for 2-class, 1:1:1 for 3-class)."""
     present = [k for k in range(num_classes) if (y == k).any()]
     n = min(int((y == k).sum()) for k in present)
     rng = np.random.default_rng(seed)
@@ -205,7 +200,7 @@ def balanced_by_class(probs, y, num_classes, repeats, seed):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p = argparse.ArgumentParser(description="Train/evaluate DTDGC-SSFFN on one CHB-MIT case with the paper's 2/3/5-class protocol.")
     p.add_argument("--case-dir", required=True, type=Path)
     p.add_argument("--task", type=int, choices=(2, 3, 5), default=2)
     p.add_argument("--epochs", type=int, default=200)
@@ -234,7 +229,6 @@ def main(argv=None):
     case = args.case_dir.name
     text = (args.case_dir / f"{case}-summary.txt").read_text(encoding="utf-8")
     listed = {s.filename for s in parse_timeline(text)}
-    # EDFs absent from the summary (chb24) are seizure-free recordings without clock times.
     for extra in sorted(p.name for p in args.case_dir.glob(f"{case}_*.edf") if p.name not in listed):
         text += f"\nFile Name: {extra}\nNumber of Seizures in File: 0\n"
     names = [s.filename for s in parse_timeline(text)]

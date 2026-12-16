@@ -1,10 +1,3 @@
-"""Run the author-clarified protocol over CHB-MIT cases, one case at a time, within a small disk budget.
-
-    python -m src.author_table --cases chb01 chb02 --data-dir data --out results/author_protocol_24 -- --lr 0.01
-
-Per case: fetch the summary and only the EDFs the run reads, run every task, then delete the EDFs it
-fetched (files that were already present are kept). Finished reports are skipped on rerun.
-"""
 import argparse
 import json
 import subprocess
@@ -42,7 +35,6 @@ def fetch(case_dir, name):
 
 
 def needed_files(case_dir, case):
-    """Computed in a child process so this long-lived parent never imports torch (RAM is tight)."""
     code = ("import json,sys; from pathlib import Path; from src.author_run import needed_files; "
             "print(json.dumps(needed_files(Path(sys.argv[1]).read_text(encoding='utf-8'), sys.argv[2])))")
     run = subprocess.run([sys.executable, "-c", code, str(case_dir / f"{case}-summary.txt"), case],
@@ -77,7 +69,7 @@ def main(argv=None):
     if "--" in argv:
         cut = argv.index("--")
         argv, extra = argv[:cut], argv[cut + 1:]
-    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p = argparse.ArgumentParser(description='Run the author-clarified protocol over CHB-MIT cases, one case at a time, within a small disk budget.')
     p.add_argument("--cases", nargs="+", default=[f"chb{i:02d}" for i in range(1, 25)])
     p.add_argument("--tasks", nargs="+", type=int, default=[2, 3, 5])
     p.add_argument("--data-dir", type=Path, required=True)
@@ -98,7 +90,7 @@ def main(argv=None):
             t0 = time.time()
             fetched = [n for n in names if fetch(case_dir, n)]
             log(f"{case}: {len(names)} EDFs ({len(fetched)} fetched) in {time.time() - t0:.0f}s: {names}")
-        except Exception as error:  # noqa: BLE001 - recorded, next case continues
+        except Exception as error:
             failures[case] = f"plan/download: {error}"
             log(f"{case}: SKIPPED ({error})")
         else:
@@ -106,7 +98,7 @@ def main(argv=None):
                 if report.is_file():
                     continue
                 t0 = time.time()
-                for attempt in range(2):  # one retry: failures so far were transient out-of-RAM errors
+                for attempt in range(2):
                     run = subprocess.run([sys.executable, "-m", "src.author_run", "--case-dir", str(case_dir),
                                           "--task", str(task), "--log-every", "0", "--output", str(report), *extra],
                                          stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)

@@ -1,4 +1,3 @@
-"""Independent binary EEG benchmark on CHB-MIT and Helsinki, with resumable per-recording outputs."""
 import argparse
 import copy
 import io
@@ -15,9 +14,9 @@ from urllib.request import urlopen
 import numpy as np
 from scipy.signal import butter, sosfilt
 
-from . import benchmark as bm
+from . import window_benchmark as bm
 from .data import FS, parse_summary
-from .topology import CHANNELS
+from .montage import CHANNELS
 
 CHB = 'https://physionet-open.s3.amazonaws.com/chbmit/1.0.0'
 HEL = 'https://zenodo.org/records/2547147/files'
@@ -130,7 +129,6 @@ def chb_manifest():
     for case in CASES['chb']:
         text = download(f'{CHB}/{case}/{case}-summary.txt').decode()
         known = {r.filename: r.seizures for r in parse_summary(text)}
-        # The chb07 summary and actual .seizures sidecar agree on _19, not _18.
         out = []
         for path in records:
             c, name = path.strip().split('/')
@@ -163,7 +161,6 @@ def cached_manifest(dataset, cache):
 
 
 def protocol(case, manifest):
-    """One initial complete ictal run trains; everything later is test. Single/no-event cases are CP only."""
     if case.startswith('eeg'):
         y = manifest[case]
         events = bm._runs(y == bm.ICTAL)
@@ -196,7 +193,6 @@ def labels(raw, label, neonatal):
 
 
 def causal_windows(x, idx, context_s=1):
-    """Extract 1s windows (context_s=1) or strictly-causal (len(idx), context_s, C, 256) sequences."""
     idx = np.asarray(idx, dtype=np.int64)
     if context_s <= 1:
         return x[idx]
@@ -322,7 +318,8 @@ def fold(case, manifest, args, device):
                 file_ids.append(np.full(b - a, len(file_meta)))
                 block += 1
                 for m, (model, normalizer, _) in fitted.items():
-                    scores[m].append(bm.predict_stream(model, normalizer, x, device, batch=args.eval_batch))
+                    scores[m].append(bm.predict_stream(model, normalizer, x, device, batch=args.eval_batch,
+                                                       logit=True))
                 pos_idx = np.flatnonzero(yy == bm.ICTAL)
                 positives.append(causal_windows(x, pos_idx, context_s))
                 nx = np.flatnonzero(yy == 0)
@@ -342,11 +339,15 @@ def fold(case, manifest, args, device):
     report = {'case': case, 'subject': subject(case), 'cross_patient_sources': sources,
               'test_files': file_meta, 'protocol': 'chronological-holdout-or-cp-only',
               'temporal': getattr(args, 'temporal', 'moderntcn'), 'context_s': context_s,
+              'arch': getattr(args, 'arch', 'dtdgc'), 'stem': getattr(args, 'stem', None),
+              'context': getattr(args, 'context', None),
               'seed': args.seed, 'smoke': args.smoke, 'models': {},
               'source_cap': args.source_cap, 'channels': list(CHANNELS),
               'calibration_seconds': [n for n in BUDGETS if f'FT{n}' in fitted]}
+    logits = {}
     for m, (model, normalizer, info) in fitted.items():
-        p = np.concatenate(scores[m])
+        logits[m] = np.concatenate(scores[m]).astype(np.float32)
+        p = (1 / (1 + np.exp(-logits[m].astype(np.float64)))).astype(np.float32)
         scores[m] = p
         robust = {}
         conditions = [('clean', None, None)] + ([] if args.smoke else [
@@ -359,7 +360,8 @@ def fold(case, manifest, args, device):
         report['models'][m] = {'training': info, 'window': bm.window_metrics(p, y == bm.ICTAL),
                                'events': [bm.event_metrics(p, y, groups, k) for k in bm.SMOOTHING],
                                'robustness': robust}
-    np.savez_compressed(args.out / f'{case}_probs.npz', cat=y, file_idx=fids, block_idx=groups, sec=sec, **scores)
+    np.savez_compressed(args.out / f'{case}_probs.npz', cat=y, file_idx=fids, block_idx=groups, sec=sec, **scores,
+                        **{f'{m}_logit': v for m, v in logits.items()})
     atomic_json(dest, report)
     bm.log(f'{case}: saved {len(y)} test seconds')
 
@@ -399,7 +401,7 @@ def summarize(out):
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__)
+    p = argparse.ArgumentParser(description='Independent binary EEG benchmark on CHB-MIT and Helsinki, with resumable per-recording outputs.')
     p.add_argument('phase', choices=('prepare', 'run', 'summary'))
     p.add_argument('--dataset', choices=CASES, required=True)
     p.add_argument('--cohort', nargs='+')
@@ -420,10 +422,17 @@ def main():
     p.add_argument('--features', type=int, default=56)
     p.add_argument('--temporal', choices=('moderntcn', 'multiscale'), default='moderntcn')
     p.add_argument('--context-s', type=int, default=1)
+    p.add_argument('--arch', choices=('dtdgc', 'eegnet'), default='dtdgc', help='eegnet = external baseline')
+    p.add_argument('--stem', choices=('single', 'multiscale'), help='Ablation override (default: from --temporal)')
+    p.add_argument('--context', choices=('none', 'causal', 'mean'),
+                   help='Ablation override: causal = V1 multi-scale head, mean = plain average of the last '
+                        'context-s seconds (control for extra input); default: from --temporal/--context-s')
     p.add_argument('--log-every', type=int, default=0)
     p.add_argument('--device', default='auto')
     p.add_argument('--smoke', action='store_true')
     args = p.parse_args()
+    if args.arch == 'eegnet' and (args.context_s != 1 or args.stem or args.context):
+        p.error('eegnet takes single 1 s windows: no --context-s/--stem/--context')
     args.cohort = args.cohort or CASES[args.dataset]
     cases = args.cases or args.cohort
     if set(args.cohort) - set(CASES[args.dataset]) or set(cases) - set(args.cohort):
@@ -439,7 +448,7 @@ def main():
             prepare(c, manifest, args)
     else:
         import torch
-        from .cli import resolve_device
+        from .runtime import resolve_device
 
         torch.set_num_threads(min(4, os.cpu_count() or 1))
         device = resolve_device(args.device)

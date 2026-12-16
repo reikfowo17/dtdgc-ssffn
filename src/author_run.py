@@ -1,7 +1,3 @@
-"""Train/evaluate DTDGC-SSFFN on one CHB-MIT case with the protocol clarified by the first author.
-
-    python -m src.author_run --case-dir data/chb01 --task 2 --output results/author_protocol/chb01_2class.json
-"""
 import argparse
 import json
 import sys
@@ -13,18 +9,17 @@ import torch
 from .author_protocol import (CATEGORIES, FS, TASK_MAPS, add_noise, choose_lead, draw_test, draw_training,
                               episodes, label_file, pooled_split, split_files, test_pools, training_pools)
 
-SPLITS = {"email": None,  # e-mail protocol: train on the first episode's files, test 500 s on other files
-          "pool-train-augment": ("train", "augment"),  # augment, then 400/100 split, within training files
-          "pool-all-augment": ("all", "augment"),  # same, pooling training and test files
-          "pool-all-overlap": ("all", "overlap")}  # contiguous 0.5 s overlap, then 400/100 (report p. 4)
-from .cli import environment, resolve_device
+SPLITS = {"email": None,
+          "pool-train-augment": ("train", "augment"),
+          "pool-all-augment": ("all", "augment"),
+          "pool-all-overlap": ("all", "overlap")}
+from .runtime import environment, resolve_device
 from .data import read_edf
 from .paper_run import Normalizer, auc, train
-from .protocol import parse_timeline
+from .paper_protocol import parse_timeline
 
 
 def plan_case(text, case, test_files=None, seed=7, case_dir=None):
-    """Timeline, labels and file split; true EDF lengths are used for files present in case_dir."""
     spans = parse_timeline(text)
     if case_dir is not None:
         seconds = {s.filename: s.seconds for s in spans}
@@ -43,7 +38,6 @@ def plan_case(text, case, test_files=None, seed=7, case_dir=None):
 
 
 def needed_files(text, case, seed=7):
-    """EDFs a run reads: training sources, test files and support files."""
     *_, train_files, test_files, support, pools, sources = plan_case(text, case, None, seed)
     files = {f for fs in sources.values() for f in fs} | set(test_files) | set(support)
     order = [s.filename for s in parse_timeline(text)]
@@ -55,7 +49,6 @@ def log(message):
 
 
 def clips_for(case_dir, rows):
-    """rows: (file, start sample) -> (n, 18, FS) float32 in row order; one EDF in memory at a time."""
     out = np.empty((len(rows), 18, FS), dtype=np.float32)
     by_file = {}
     for k, (name, start) in enumerate(rows):
@@ -71,7 +64,6 @@ def clips_for(case_dir, rows):
 
 
 def scores(y, probs, num_classes):
-    """Per-label precision/recall/F1 from the confusion matrix, then macro average (author's rule)."""
     pred = probs.argmax(1)
     confusion = np.zeros((num_classes, num_classes), dtype=np.int64)
     np.add.at(confusion, (y, pred), 1)
@@ -84,7 +76,7 @@ def scores(y, probs, num_classes):
         per[k] = {"precision": float(p), "sensitivity": r if r is None else float(r),
                   "f1": f if f is None else float(f), "auc": auc(probs[:, k], y == k), "support": int(n_true)}
     present = [k for k in range(num_classes) if per[k]["support"]]
-    mean = lambda key: float(np.mean([per[k][key] for k in present]))  # noqa: E731
+    mean = lambda key: float(np.mean([per[k][key] for k in present]))
     aucs = [per[k]["auc"] for k in present if per[k]["auc"] is not None]
     return {"accuracy": float((pred == y).mean()), "precision_macro": mean("precision"),
             "sensitivity_macro": mean("sensitivity"), "f1_macro": mean("f1"),
@@ -99,7 +91,7 @@ def summarize(runs):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p = argparse.ArgumentParser(description='Train/evaluate DTDGC-SSFFN on one CHB-MIT case with the protocol clarified by the first author.')
     p.add_argument("--case-dir", required=True, type=Path)
     p.add_argument("--task", type=int, choices=(2, 3, 5), default=2)
     p.add_argument("--test-files", nargs="+", help="Default: author's files for chb01, else one per later episode")
@@ -149,7 +141,7 @@ def main(argv=None):
     clips = add_noise(clips, np.array([n for *_, n in rows]), np.random.default_rng(args.seed + 1), args.noise_std)
     cats = np.array([c for _, _, c, _ in rows])
     if args.norm == "none":
-        normalizer = lambda x: np.asarray(x, dtype=np.float32)  # noqa: E731
+        normalizer = lambda x: np.asarray(x, dtype=np.float32)
     else:
         normalizer = Normalizer(args.norm)
         normalizer.fit(clips)

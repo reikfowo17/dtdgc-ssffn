@@ -9,7 +9,7 @@ from urllib.request import urlretrieve
 import numpy as np
 from scipy.signal import butter, sosfiltfilt
 
-from .topology import CHANNELS
+from .montage import CHANNELS
 
 FS = 256
 
@@ -21,7 +21,6 @@ class Record:
 
 
 def parse_summary(text):
-    """Read PhysioNet summaries with numbered or unnumbered seizure labels."""
     parts = re.split(r"(?mi)^File Name:\s*(chb[\w+]+\.edf)\s*$", text)
     result = []
     for filename, body in zip(parts[1::2], parts[2::2], strict=True):
@@ -79,7 +78,6 @@ def read_local_edf(path):
     if raw.info["sfreq"] != FS:
         raise ValueError(f"{path}: expected {FS} Hz, got {raw.info['sfreq']}")
     names = {name.upper().strip(): i for i, name in enumerate(raw.ch_names)}
-    # MNE suffixes duplicate labels (e.g. T8-P8-0 and -1); take the first montage occurrence.
     for i, name in enumerate(raw.ch_names):
         match = re.fullmatch(r"(.+)-(\d+)", name.upper().strip())
         if match and match[1] in CHANNELS:
@@ -88,7 +86,6 @@ def read_local_edf(path):
     if not missing:
         x = raw.get_data(picks=[names[ch] for ch in CHANNELS])
     else:
-        # Referential montage (e.g. chb12_27 "FP1-CS2", chb12_28 "FP1"/"01"): A-B = (A-ref) - (B-ref).
         electrodes = referential_electrodes(raw.ch_names)
         pairs = [channel.split("-") for channel in CHANNELS]
         absent = sorted({e for pair in pairs for e in pair if e not in electrodes})
@@ -97,7 +94,6 @@ def read_local_edf(path):
         ref = raw.get_data(picks=sorted(set(electrodes.values())))
         row = {idx: k for k, idx in enumerate(sorted(set(electrodes.values())))}
         x = np.stack([ref[row[electrodes[a]]] - ref[row[electrodes[b]]] for a, b in pairs])
-    # Filter one channel at a time into float32 to keep peak memory near one channel of float64 copies.
     sos = butter(4, [0.5, 50], btype="bandpass", fs=FS, output="sos")
     out = np.empty(x.shape, dtype=np.float32)
     for i in range(len(x)):
@@ -106,11 +102,10 @@ def read_local_edf(path):
 
 
 REFERENCE_SUFFIXES = {"CS2", "REF", "LE", "AVG"}
-ELECTRODE_ALIASES = {"01": "O1", "02": "O2"}  # chb12 labels O1 as "01"
+ELECTRODE_ALIASES = {"01": "O1", "02": "O2"}
 
 
 def referential_electrodes(ch_names):
-    """Map electrode name -> channel index for referential recordings (first occurrence wins)."""
     out = {}
     for i, name in enumerate(ch_names):
         label = name.upper().strip()
@@ -132,12 +127,11 @@ def make_windows(signal, seizures):
     for start, end in seizures:
         if not (0 <= start < end <= signal.shape[1] / FS):
             raise ValueError(f"Seizure {start}–{end}s outside EDF duration")
-        y[start:end] = 1  # [start, end), integer-second CHB-MIT annotations
+        y[start:end] = 1
     return x, y
 
 
 def prepare_training(signal, record, seed):
-    """First seizure only; exclude all ictal windows from the negative pool."""
     x, y = make_windows(signal, record.seizures)
     start, end = record.seizures[0]
     if end > len(x):
@@ -160,7 +154,6 @@ def standardize_training(samples, labels):
 
 
 def paper_training_starts(record, n_samples, seed):
-    """Return 400 starts per binary class, using only the training EDF."""
     target = 400
     if not record.seizures or any(not 0 <= a * FS < b * FS <= n_samples for a, b in record.seizures):
         raise ValueError(f"{record.filename}: invalid or missing training seizure intervals")

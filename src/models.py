@@ -2,8 +2,8 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from .spectral import DTDGCN
-from .topology import CHANNELS
+from .spectral_graph import DTDGCN
+from .montage import CHANNELS
 
 
 class MAGSCN(nn.Module):
@@ -21,7 +21,6 @@ class MAGSCN(nn.Module):
         shuffled = torch.stack((primary, ghost), dim=2).flatten(1, 2)
         length, width = shuffled.shape[-1], self.pool.output_size
         if length % width == 0:
-            # Identical to adaptive pooling here, but its CUDA backward is deterministic.
             return F.avg_pool1d(shuffled, length // width)
         return self.pool(shuffled)
 
@@ -32,10 +31,6 @@ def _conv_bn(channels, kernel):
 
 
 class ModernTCNBlock(nn.Module):
-    """Block of luodhhh/ModernTCN (ModernTCN-classification/models/ModernTCN.py), unmerged form:
-    depthwise large+small kernel conv (each with BN) -> BN over D -> ConvFFN1 (groups=M) -> ConvFFN2
-    (groups=D) -> residual. Input (B, M, D, N)."""
-
     def __init__(self, nvars, dmodel, large=51, small=5, ffn_ratio=2, drop=0.1):
         super().__init__()
         channels, dff = nvars * dmodel, dmodel * ffn_ratio
@@ -57,8 +52,6 @@ class ModernTCNBlock(nn.Module):
 
 
 class MultiScaleMAGSCN(nn.Module):
-    """V1 intra-window multi-scale temporal stem: parallel 20ms / 75ms / 200ms depthwise branches."""
-
     def __init__(self, channels, features, width):
         super().__init__()
         half = features // 2
@@ -85,8 +78,6 @@ class MultiScaleMAGSCN(nn.Module):
 
 
 class CausalMultiScaleContext(nn.Module):
-    """V1 inter-window strictly-causal multi-scale temporal head over consecutive 1s embeddings."""
-
     def __init__(self, in_channels, num_classes, drop=0.15):
         super().__init__()
         self.in_channels = in_channels
@@ -95,7 +86,6 @@ class CausalMultiScaleContext(nn.Module):
             nn.LayerNorm(in_channels),
             nn.GELU(),
         )
-        # Strictly causal temporal scales along seconds: 1s (k=1), 3s (k=3, d=1), 5s (k=3, d=2)
         self.conv_1s = nn.Conv1d(in_channels, in_channels, kernel_size=1)
         self.conv_3s = nn.Conv1d(in_channels, in_channels, kernel_size=3, dilation=1)
         self.conv_5s = nn.Conv1d(in_channels, in_channels, kernel_size=3, dilation=2)
@@ -104,27 +94,59 @@ class CausalMultiScaleContext(nn.Module):
         self.head = nn.Linear(in_channels, num_classes)
 
     def pool_1s(self, fused):
-        """Pool (N, 2*features, width) -> (N, 2*features) preserving both mean and peak activity."""
         pooled = torch.cat((fused.mean(dim=-1), fused.amax(dim=-1)), dim=1)
         return self.proj(pooled)
 
     def _causal_block(self, seq_c_last):
-        """seq_c_last: (B, L, D) -> causal multi-scale output (B, L, D) using only past/current steps."""
-        x = seq_c_last.transpose(1, 2)  # (B, D, L)
+        x = seq_c_last.transpose(1, 2)
         y1 = self.conv_1s(x)
-        # Left-pad using replicate so boundary behavior matches clamped causal windows exactly
         y3 = self.conv_3s(F.pad(x, (2, 0), mode="replicate"))
         y5 = self.conv_5s(F.pad(x, (4, 0), mode="replicate"))
         y = self.drop(F.gelu(self.norm((y1 + y3 + y5).transpose(1, 2))))
         return seq_c_last + y
 
     def forward_last(self, seq_emb):
-        """seq_emb: (B, L, D) -> logits (B, num_classes) for the last (current) second."""
         return self.head(self._causal_block(seq_emb)[:, -1])
 
     def forward_all(self, seq_emb):
-        """seq_emb: (B, T, D) -> logits (B, T, num_classes) for every second in a contiguous stream."""
         return self.head(self._causal_block(seq_emb))
+
+
+class MeanContext(CausalMultiScaleContext):
+    def __init__(self, in_channels, num_classes, context_s, drop=0.15):
+        super().__init__(in_channels, num_classes, drop)
+        del self.conv_1s, self.conv_3s, self.conv_5s, self.norm
+        self.context_s = context_s
+
+    def forward_last(self, seq_emb):
+        return self.head(self.drop(seq_emb.mean(dim=1)))
+
+    def forward_all(self, seq_emb):
+        x = seq_emb.transpose(1, 2)
+        x = F.pad(x, (self.context_s - 1, 0), mode="replicate")
+        mean = F.avg_pool1d(x, self.context_s, stride=1).transpose(1, 2)
+        return self.head(self.drop(mean))
+
+
+class EEGNet(nn.Module):
+    def __init__(self, channels=18, num_classes=2, f1=8, d=2, f2=16, kernel=64, drop=0.25):
+        super().__init__()
+        self.context_head = None
+        self.net = nn.Sequential(
+            nn.Conv2d(1, f1, (1, kernel), padding=(0, kernel // 2), bias=False), nn.BatchNorm2d(f1),
+            nn.Conv2d(f1, f1 * d, (channels, 1), groups=f1, bias=False), nn.BatchNorm2d(f1 * d), nn.ELU(),
+            nn.AvgPool2d((1, 4)), nn.Dropout(drop),
+            nn.Conv2d(f1 * d, f1 * d, (1, 16), padding=(0, 8), groups=f1 * d, bias=False),
+            nn.Conv2d(f1 * d, f2, 1, bias=False), nn.BatchNorm2d(f2), nn.ELU(),
+            nn.AvgPool2d((1, 8)), nn.Dropout(drop), nn.Flatten())
+        with torch.no_grad():
+            n = self.net(torch.zeros(1, 1, channels, 256)).shape[1]
+        self.head = nn.Linear(n, num_classes)
+
+    def forward(self, x):
+        if x.ndim != 3 or x.shape[1:] != (len(CHANNELS), 256):
+            raise ValueError("Expected (batch, 18, 256) EEG")
+        return self.head(self.net(x.unsqueeze(1)))
 
 
 class SSFFN(nn.Module):
@@ -135,7 +157,7 @@ class SSFFN(nn.Module):
         self.modern = ModernTCNBlock(2, features) if temporal in ("moderntcn", "multiscale") else None
         self.q, self.k, self.v = (nn.Linear(width, width, bias=False) for _ in range(3))
         combined = 2 * features
-        self.scale = features ** -0.5  # sqrt(d) in Eq. 15–16
+        self.scale = features ** -0.5
         self.temporal = None if self.modern is not None else nn.Sequential(
             nn.Conv1d(combined, combined, 9, padding=4, groups=combined),
             nn.Conv1d(combined, combined, 1), nn.BatchNorm1d(combined),
@@ -153,7 +175,7 @@ class SSFFN(nn.Module):
         attention = forward + reverse
         fused = torch.cat((attention @ self.v(spatial) + spatial,
                            attention @ self.v(spectral) + spectral), dim=1)
-        if self.modern is not None:  # M = 2 variables (spatial, spectral), D = features, N = width
+        if self.modern is not None:
             b, c, n = fused.shape
             fused = self.modern(fused.reshape(b, 2, c // 2, n)).reshape(b, c, n)
         else:
@@ -162,23 +184,32 @@ class SSFFN(nn.Module):
 
 
 class DTDGCSSFFN(nn.Module):
-    def __init__(self, width=32, features=16, num_classes=2, cwt="legacy", temporal="legacy", context_s=1):
+    def __init__(self, width=32, features=16, num_classes=2, cwt="legacy", temporal="legacy", context_s=1,
+                 stem=None, context=None):
         super().__init__()
         if width < 1 or features < 2 or features % 2:
             raise ValueError("width must be positive and features must be positive and even")
         if context_s < 1:
             raise ValueError("context_s must be >= 1")
+        stem = stem or ("multiscale" if temporal == "multiscale" else "single")
+        context = context or ("causal" if temporal == "multiscale" and context_s > 1 else "none")
+        if stem not in ("single", "multiscale") or context not in ("none", "causal", "mean"):
+            raise ValueError(f"Unknown stem/context: {stem}/{context}")
+        if (context == "none") != (context_s == 1):
+            raise ValueError("context 'none' requires context_s == 1, and context_s > 1 needs a context head")
         channels = len(CHANNELS)
         self.context_s = context_s
         self.temporal_mode = temporal
+        self.stem, self.context = stem, context
         self.channel_gate = nn.Sequential(nn.Linear(channels, channels), nn.GELU(),
                                           nn.Linear(channels, channels), nn.Sigmoid())
-        spatial_cls = MultiScaleMAGSCN if temporal == "multiscale" else MAGSCN
+        spatial_cls = MultiScaleMAGSCN if stem == "multiscale" else MAGSCN
         self.spatial = spatial_cls(channels, features, width)
         self.spectral = DTDGCN(256, width, features, cwt)
         self.fusion = SSFFN(features, width, temporal)
-        if temporal == "multiscale" and context_s > 1:
-            self.context_head = CausalMultiScaleContext(2 * features, num_classes)
+        if context != "none":
+            self.context_head = (CausalMultiScaleContext(2 * features, num_classes) if context == "causal"
+                                 else MeanContext(2 * features, num_classes, context_s))
             self.classifier = None
         else:
             self.context_head = None
@@ -191,7 +222,6 @@ class DTDGCSSFFN(nn.Module):
         return self.fusion(self.spatial(weighted), self.spectral(weighted))
 
     def encode_1s(self, x):
-        """Encode (N, 18, 256) 1s windows into (N, 2*features) embeddings for causal context modeling."""
         if self.context_head is None:
             raise RuntimeError("encode_1s is only used when context_head is enabled")
         return self.context_head.pool_1s(self._encode_1s_fused(x))

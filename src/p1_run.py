@@ -1,15 +1,11 @@
 import argparse
 import json
-import os
-import platform
-import random
 import sys
 import time
 from pathlib import Path
 from statistics import median
 
-# Must be set before the first cuBLAS call for deterministic GPU matmuls.
-os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+from .runtime import environment, resolve_device, seed_everything
 
 import numpy as np
 import torch
@@ -18,35 +14,7 @@ from torch.utils.data import DataLoader, TensorDataset
 from .data import (FS, load_summary, make_windows, normalize, paper_training_starts,
                    prepare_training, read_edf, split_p1, standardize_training)
 from .metrics import alarm_intervals, binary_window_metrics, score_record
-from .model import DTDGCSSFFN
-
-
-def resolve_device(name):
-    if name == "auto":
-        return "cuda" if torch.cuda.is_available() else "cpu"
-    if name.startswith("cuda") and not torch.cuda.is_available():
-        raise RuntimeError("CUDA requested but unavailable: enable a GPU accelerator (e.g. Kaggle T4)")
-    return name
-
-
-def seed_everything(seed):
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)  # also seeds every CUDA device
-    torch.backends.cudnn.benchmark = False
-    torch.backends.cudnn.deterministic = True
-    torch.backends.cuda.matmul.allow_tf32 = False
-    torch.backends.cudnn.allow_tf32 = False
-    torch.use_deterministic_algorithms(True, warn_only=True)
-
-
-def environment(device):
-    info = {"python": platform.python_version(), "torch": torch.__version__,
-            "numpy": np.__version__, "device": device, "cuda": torch.version.cuda}
-    if device.startswith("cuda"):
-        info["gpu"] = torch.cuda.get_device_name(torch.device(device))
-        info["cudnn"] = torch.backends.cudnn.version()
-    return info
+from .models import DTDGCSSFFN
 
 
 def log(message):
@@ -100,7 +68,7 @@ def fit_p1(case_dir, record, seed, epochs, batch_size, device, paper_p1=False, f
             loss = torch.nn.functional.cross_entropy(model(x), y)
             loss.backward()
             optim.step()
-            total += loss.detach() * len(y)  # no per-step host sync on GPU
+            total += loss.detach() * len(y)
         history.append(total.item() / len(dataset))
         if log_every and ((epoch + 1) % log_every == 0 or epoch + 1 == epochs):
             log(f"epoch {epoch + 1}/{epochs} loss={history[-1]:.4f} "
@@ -141,7 +109,6 @@ def evaluate_p1(case_dir, records, model, mean, std, threshold, batch_size, devi
     values = {key: sum(row[key] for row in rows) for key in (
         "windows", "ictal_windows", "tp_windows", "fp_windows", "seizures", "detected", "false_alarms", "alarms"
     )}
-    # Each complete window is 1 s; no EDF gaps or discarded partial tails in denominator.
     hours = values["windows"] / 3600
     result = {"counts": values, "test_hours": hours, "sample_rate_hz": FS,
               "event_sensitivity": values["detected"] / values["seizures"] if values["seizures"] else None,

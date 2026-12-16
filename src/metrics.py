@@ -49,7 +49,6 @@ def score_record(alarms, seizures):
 
     delays = []
     for interval in seizures:
-        # Alarm is available at the END of the first classified 1 s window.
         onsets = [a[0] + 1 for a in alarms if overlaps(a, interval)]
         if onsets:
             delays.append(max(0, min(onsets) - interval[0]))

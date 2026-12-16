@@ -1,7 +1,3 @@
-"""Download the CHB-MIT summary and the EDFs one P1 run needs into a local case folder.
-
-    python -m src.download --case chb01 --out /tmp/chbmit [--pilot]
-"""
 import argparse
 import re
 import sys
@@ -43,9 +39,8 @@ def download_case(case, out, pilot=False, workers=4, everything=False):
     case_dir.mkdir(parents=True, exist_ok=True)
     fetch(f"{BASE}/{case}/{case}-summary.txt", case_dir / f"{case}-summary.txt")
     records = load_summary(case_dir)
-    if everything:  # the 5-category paper protocol needs interictal/preictal from every file
+    if everything:
         names = [record.filename for record in records]
-        # RECORDS also lists seizure-free EDFs that some summaries omit (chb24).
         fetch(f"{BASE}/RECORDS", case_dir / "RECORDS")
         listed = [line.split("/", 1)[1] for line in (case_dir / "RECORDS").read_text().split()
                   if line.startswith(f"{case}/")]
@@ -64,7 +59,7 @@ def download_case(case, out, pilot=False, workers=4, everything=False):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description='Download the CHB-MIT summary and the EDFs one P1 run needs into a local case folder.')
     parser.add_argument("--case", default="chb01")
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--pilot", action="store_true", help="Only the train EDF and the next seizure EDF")

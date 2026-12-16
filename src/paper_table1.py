@@ -1,10 +1,3 @@
-"""Run the paper protocol over many CHB-MIT cases on several GPUs and summarise like Table 1.
-
-    python -m src.table1 --cases chb02 chb03 --gpus 2 --data-dir /tmp/chbmit --out results -- --lr 0.0001
-
-One worker thread per GPU takes the next case from a queue: download it (all EDFs), run every task
-on its GPU, then delete the EDFs. Finished JSON reports are skipped on rerun (resumable).
-"""
 import argparse
 import json
 import queue
@@ -35,7 +28,7 @@ def worker(gpu, jobs, args, extra, failures):
             log(f"[gpu{gpu}] {case}: already done")
             continue
         started = time.time()
-        fetch = subprocess.run([sys.executable, "-m", "src.download", "--case", case, "--out", str(args.data_dir),
+        fetch = subprocess.run([sys.executable, "-m", "src.download_chbmit", "--case", case, "--out", str(args.data_dir),
                                 "--all", "--workers", "8"], capture_output=True, text=True)
         if fetch.returncode:
             failures.append((case, "download", fetch.stderr[-800:]))
@@ -86,7 +79,7 @@ def main(argv=None):
     if "--" in argv:
         cut = argv.index("--")
         argv, extra = argv[:cut], argv[cut + 1:]
-    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p = argparse.ArgumentParser(description='Run the paper protocol over many CHB-MIT cases on several GPUs and summarise like Table 1.')
     p.add_argument("--cases", nargs="+", required=True)
     p.add_argument("--tasks", nargs="+", type=int, default=[2, 3, 5])
     p.add_argument("--gpus", type=int, default=1)

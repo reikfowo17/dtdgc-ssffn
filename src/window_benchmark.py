@@ -1,16 +1,3 @@
-"""Benchmark the DTDGC-SSFFN baseline (2-class seizure detection) beyond the paper's 500 s test.
-
-See docs/benchmark-plan.md. Three models per patient p, all scored on every second of p's test files:
-    PS  patient-specific: trained on p's first-episode training set;
-    CP  cross-patient: trained on the other patients' training sets only (leave-one-patient-out);
-    FT  CP fine-tuned on p's training set (patient-adaptive transfer).
-Metrics: window-level (continuous), 500 s balanced draws, event-level (seizure sensitivity, latency,
-false alarms per hour) and robustness to Gaussian / EMG noise, channel loss and motion artefacts.
-
-    python -m src.benchmark bundle --cases chb01 chb02 --data-dir /tmp/data --cache /tmp/cache
-    python -m src.benchmark fold --case chb01 --cache /tmp/cache --out results/benchmark
-    python -m src.benchmark summary --out results/benchmark
-"""
 import argparse
 import copy
 import json
@@ -24,15 +11,15 @@ from scipy.signal import butter, sosfiltfilt
 
 from .author_protocol import CATEGORIES, FS, TASK_MAPS, add_noise, draw_training
 
-UV = 1e6  # bundles store microvolts as float16
+UV = 1e6
 ICTAL = 4
-PERTURBATIONS = {"gaussian": (20, 10, 5, 0), "emg": (20, 10, 5, 0),  # SNR in dB
-                 "dropout": (1, 2, 4, 8),  # zeroed channels out of 18
-                 "motion": (2, 5, 10, 20)}  # artefact peak / channel std, on 2 channels
+PERTURBATIONS = {"gaussian": (20, 10, 5, 0), "emg": (20, 10, 5, 0),
+                 "dropout": (1, 2, 4, 8),
+                 "motion": (2, 5, 10, 20)}
 SMOOTHING = (1, 5, 10)
 THRESHOLD = 0.5
-COLLAR_S = 30  # alarms within 30 s of a seizure count as detections, not false alarms
-MERGE_S = 30  # alarms closer than this are one alarm
+COLLAR_S = 30
+MERGE_S = 30
 NOISE_SUBSET_BACKGROUND = 2000
 
 
@@ -40,10 +27,7 @@ def log(message):
     print(time.strftime("%H:%M:%S"), message, file=sys.stderr, flush=True)
 
 
-# ----------------------------------------------------------------------------------------- bundles
-
 def build_bundle(case_dir, out, seed=7, aug_step=0.5):
-    """Training clips (author protocol, 400 per category) and every 1 s window of the test files."""
     from .author_run import clips_for, plan_case
     from .data import read_edf
 
@@ -81,15 +65,12 @@ def load_bundle(path, with_test=True):
     return b
 
 
-# ------------------------------------------------------------------------------------ perturbations
-
 def _band_noise(shape, band, rng):
     sos = butter(4, band, btype="bandpass", fs=FS, output="sos")
     return sosfiltfilt(sos, rng.standard_normal(shape), axis=-1)
 
 
 def perturb(x, kind, level, rng):
-    """x: (n, 18, FS) float32 microvolts after the 0.5-50 Hz filter. Returns a perturbed copy."""
     x = np.array(x, dtype=np.float32, copy=True)
     n, ch, t = x.shape
     if kind in ("gaussian", "emg"):
@@ -112,8 +93,6 @@ def perturb(x, kind, level, rng):
     return x
 
 
-# ------------------------------------------------------------------------------------------ metrics
-
 def window_metrics(p, y, threshold=THRESHOLD):
     from .paper_run import auc
 
@@ -130,7 +109,6 @@ def window_metrics(p, y, threshold=THRESHOLD):
 
 
 def balanced_draws(p, y, draws=20, seed=0, ictal=100, background=400):
-    """Accuracy on 500 s draws (100 ictal + 400 non-seizure), as in the author protocol."""
     pos, neg = np.flatnonzero(y), np.flatnonzero(~y)
     accs = []
     for r in range(draws):
@@ -142,7 +120,6 @@ def balanced_draws(p, y, draws=20, seed=0, ictal=100, background=400):
 
 
 def _runs(mask):
-    """[start, end) of every run of True."""
     edges = np.diff(np.concatenate(([0], mask.astype(np.int8), [0])))
     return list(zip(np.flatnonzero(edges == 1).tolist(), np.flatnonzero(edges == -1).tolist(), strict=True))
 
@@ -154,7 +131,6 @@ def causal_smooth(p, k):
 
 
 def event_metrics(p, cat, file_idx, k, threshold=THRESHOLD, collar=COLLAR_S, merge=MERGE_S):
-    """Seizure sensitivity, latency and false alarms per hour; seconds are contiguous within each file."""
     seizures, detected, latencies, false_alarms = 0, 0, [], 0
     for f in np.unique(file_idx):
         sel = file_idx == f
@@ -180,14 +156,11 @@ def event_metrics(p, cat, file_idx, k, threshold=THRESHOLD, collar=COLLAR_S, mer
             "fa_per_hour": false_alarms / hours if hours else None}
 
 
-# --------------------------------------------------------------------------------- train / predict
-
 def _targets(cat):
     return np.array(TASK_MAPS[2], dtype=np.int64)[cat]
 
 
 def training_set(bundles, seed, noise_std):
-    """Float32 microvolt clips with the protocol's noise copies applied, and binary targets."""
     x = np.concatenate([b["train_x"].astype(np.float32) for b in bundles])
     noisy = np.concatenate([b["train_noisy"] for b in bundles])
     x = add_noise(x, noisy, np.random.default_rng(seed + 1), noise_std)
@@ -200,13 +173,13 @@ def fit(x, y, normalizer, args, device, epochs, lr, model=None):
     cfg = SimpleNamespace(seed=args.seed, epochs=epochs, lr=lr, batch_size=args.batch_size, grad_clip=0.0,
                           log_every=args.log_every, width=args.width, features=args.features,
                           cwt="scales150", temporal=getattr(args, "temporal", "moderntcn"),
-                          context_s=getattr(args, "context_s", 1))
+                          context_s=getattr(args, "context_s", 1), arch=getattr(args, "arch", "dtdgc"),
+                          stem=getattr(args, "stem", None), context=getattr(args, "context", None))
     model, history, seconds = train(normalizer(x), y, cfg, device, 2, model=model)
     return model, {"epochs": epochs, "lr": lr, "final_loss": history[-1], "seconds": seconds}
 
 
-def predict(model, normalizer, x, device, batch=64, transform=None):
-    """P(ictal) per window or causal sequence; transform perturbs each 1s slice before normalising."""
+def predict(model, normalizer, x, device, batch=64, transform=None, logit=False):
     import torch
 
     model.eval()
@@ -220,29 +193,26 @@ def predict(model, normalizer, x, device, batch=64, transform=None):
                     part = transform(part.reshape(b * l, c, t)).reshape(b, l, c, t)
                 else:
                     part = transform(part)
-            out[j:j + batch] = model(torch.from_numpy(normalizer(part)).to(device)).softmax(-1)[:, 1].cpu().numpy()
+            z = model(torch.from_numpy(normalizer(part)).to(device))
+            out[j:j + batch] = ((z[:, 1] - z[:, 0]) if logit else z.softmax(-1)[:, 1]).cpu().numpy()
     return out
 
 
-def predict_stream(model, normalizer, x_contiguous, device, batch=64):
-    """Fast causal streaming inference on a contiguous block (T, C, 256).
-
-    For models with a CausalMultiScaleContext head, encodes each 1s window once and applies
-    the strictly-causal temporal head across the entire contiguous block in one pass.
-    """
+def predict_stream(model, normalizer, x_contiguous, device, batch=64, logit=False):
     import torch
 
     if getattr(model, "context_head", None) is None:
-        return predict(model, normalizer, x_contiguous, device, batch=batch)
+        return predict(model, normalizer, x_contiguous, device, batch=batch, logit=logit)
     model.eval()
     embs = []
     with torch.inference_mode():
         for j in range(0, len(x_contiguous), batch):
             part = x_contiguous[j:j + batch].astype(np.float32)
             embs.append(model.encode_1s(torch.from_numpy(normalizer(part)).to(device)))
-        seq = torch.cat(embs, dim=0).unsqueeze(0)  # (1, T, D)
-        logits = model.context_head.forward_all(seq).squeeze(0)  # (T, 2)
-        return logits.softmax(-1)[:, 1].cpu().numpy().astype(np.float32)
+        seq = torch.cat(embs, dim=0).unsqueeze(0)
+        logits = model.context_head.forward_all(seq).squeeze(0)
+        out = (logits[:, 1] - logits[:, 0]) if logit else logits.softmax(-1)[:, 1]
+        return out.cpu().numpy().astype(np.float32)
 
 
 def noise_subset(cat, seed):
@@ -273,7 +243,7 @@ def evaluate(model, normalizer, b, device, args):
 
 
 def run_fold(case, cache, out, args, device):
-    from .cli import environment
+    from .runtime import environment
     from .paper_run import Normalizer
 
     target = load_bundle(cache / f"{case}.npz")
@@ -313,8 +283,6 @@ def run_fold(case, cache, out, args, device):
     return report
 
 
-# ------------------------------------------------------------------------------------------ summary
-
 def _mean(values):
     values = [v for v in values if v is not None]
     return float(np.mean(values)) if values else None
@@ -343,7 +311,7 @@ def summarise(out):
                                     for m in ("auc", "balanced_accuracy")} for cond in rs[0]["robustness"]}
         table[name] = row
     (out / "summary.json").write_text(json.dumps(table, indent=2) + "\n", encoding="utf-8")
-    pct = lambda v: "--" if v is None else f"{100 * v:.1f}"  # noqa: E731
+    pct = lambda v: "--" if v is None else f"{100 * v:.1f}"
     lines = ["| Model | n | AUC | Sen | Spe | BAcc | F1 | Acc 500 s |", "|---|---|---|---|---|---|---|---|"]
     lines += [f"| {n} | {r['patients']} | {pct(r['window_auc'])} | {pct(r['window_sensitivity'])} | "
               f"{pct(r['window_specificity'])} | {pct(r['window_balanced_accuracy'])} | {pct(r['window_f1'])} | "
@@ -367,10 +335,8 @@ def summarise(out):
     return text
 
 
-# ---------------------------------------------------------------------------------------------- CLI
-
 def main(argv=None):
-    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p = argparse.ArgumentParser(description="Benchmark the DTDGC-SSFFN baseline (2-class seizure detection) beyond the paper's 500 s test.")
     sub = p.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("bundle", help="Download EDFs, cut windows into <cache>/<case>.npz, delete fetched EDFs")
     b.add_argument("--cases", nargs="+", default=[f"chb{i:02d}" for i in range(1, 25)])
@@ -415,7 +381,7 @@ def main(argv=None):
                 fetched = [n for n in names if fetch(case_dir, n)]
                 meta = build_bundle(case_dir, target, args.seed)
                 log(f"{case}: bundle with test files {meta['test_files']}")
-            except Exception as error:  # noqa: BLE001 - recorded, next case continues
+            except Exception as error:
                 failures[case] = repr(error)
                 log(f"{case}: FAILED {error!r}")
             finally:
@@ -424,7 +390,7 @@ def main(argv=None):
         args.cache.mkdir(parents=True, exist_ok=True)
         (args.cache / "failures.json").write_text(json.dumps(failures, indent=2) + "\n", encoding="utf-8")
     elif args.cmd == "fold":
-        from .cli import resolve_device
+        from .runtime import resolve_device
 
         run_fold(args.case, args.cache, args.out, args, resolve_device(args.device))
     else:
