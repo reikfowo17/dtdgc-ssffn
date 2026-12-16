@@ -1,0 +1,648 @@
+{
+  "case": "chb21",
+  "meta": {
+    "case": "chb21",
+    "train_files": [
+      "chb21_19.edf"
+    ],
+    "train_sources": {
+      "interictal": [
+        "chb21_19.edf"
+      ],
+      "preictal_I": [
+        "chb21_19.edf"
+      ],
+      "preictal_II": [
+        "chb21_19.edf"
+      ],
+      "preictal_III": [
+        "chb21_19.edf"
+      ],
+      "ictal": [
+        "chb21_19.edf"
+      ]
+    },
+    "test_files": [
+      "chb21_20.edf",
+      "chb21_21.edf",
+      "chb21_22.edf"
+    ],
+    "training_sampling": {
+      "interictal": {
+        "available_s": 1290,
+        "distinct_windows": 400,
+        "noise_augmented": 0
+      },
+      "preictal_I": {
+        "available_s": 966,
+        "distinct_windows": 400,
+        "noise_augmented": 0
+      },
+      "preictal_II": {
+        "available_s": 88,
+        "distinct_windows": 175,
+        "noise_augmented": 225
+      },
+      "preictal_III": {
+        "available_s": 1200,
+        "distinct_windows": 400,
+        "noise_augmented": 0
+      },
+      "ictal": {
+        "available_s": 56,
+        "distinct_windows": 111,
+        "noise_augmented": 289
+      }
+    },
+    "seed": 7,
+    "aug_step": 0.5,
+    "episodes": [
+      {
+        "onset": 66236,
+        "offset": 66292,
+        "files": [
+          "chb21_19.edf"
+        ]
+      },
+      {
+        "onset": 71182,
+        "offset": 71232,
+        "files": [
+          "chb21_20.edf"
+        ]
+      },
+      {
+        "onset": 80773,
+        "offset": 80854,
+        "files": [
+          "chb21_21.edf"
+        ]
+      },
+      {
+        "onset": 84930,
+        "offset": 84942,
+        "files": [
+          "chb21_22.edf"
+        ]
+      }
+    ]
+  },
+  "args": {
+    "cmd": "fold",
+    "case": "chb21",
+    "cache": "/tmp/cache",
+    "out": "/kaggle/working/results/benchmark",
+    "lr": "0.001",
+    "ps_epochs": "100",
+    "cp_epochs": "15",
+    "ft_epochs": "30",
+    "ft_lr": "0.0001",
+    "batch_size": "32",
+    "noise_std": "0.1",
+    "width": "64",
+    "features": "56",
+    "seed": "7",
+    "device": "auto",
+    "log_every": "0"
+  },
+  "environment": {
+    "python": "3.13.16",
+    "torch": "2.11.0+cu130",
+    "numpy": "2.1.3",
+    "device": "cuda",
+    "cuda": "13.0",
+    "gpu": "Tesla T4",
+    "cudnn": 92700
+  },
+  "cross_patient_sources": [
+    "chb01",
+    "chb02",
+    "chb03",
+    "chb04",
+    "chb05",
+    "chb06",
+    "chb07",
+    "chb08",
+    "chb09",
+    "chb10",
+    "chb11",
+    "chb12",
+    "chb13",
+    "chb14",
+    "chb15",
+    "chb16",
+    "chb17",
+    "chb18",
+    "chb19",
+    "chb20",
+    "chb22",
+    "chb23",
+    "chb24"
+  ],
+  "models": {
+    "PS": {
+      "window": {
+        "auc": 0.9485930114475949,
+        "sensitivity": 0.6853146853146853,
+        "specificity": 0.9738230317507713,
+        "balanced_accuracy": 0.8295688585327283,
+        "precision": 0.27146814404432135,
+        "f1": 0.38888888888888895,
+        "n_ictal": 143,
+        "n_background": 10047
+      },
+      "balanced_500s": {
+        "accuracy_mean": 0.9155000000000001,
+        "accuracy_std": 0.007095773389842723,
+        "draws": 20
+      },
+      "events": [
+        {
+          "smoothing_s": 1,
+          "seizures": 3,
+          "detected": 3,
+          "sensitivity": 1.0,
+          "latencies_s": [
+            -15,
+            -5,
+            -8
+          ],
+          "false_alarms": 85,
+          "background_hours": 2.7908333333333335,
+          "fa_per_hour": 30.45685279187817
+        },
+        {
+          "smoothing_s": 5,
+          "seizures": 3,
+          "detected": 3,
+          "sensitivity": 1.0,
+          "latencies_s": [
+            3,
+            1,
+            -6
+          ],
+          "false_alarms": 6,
+          "background_hours": 2.7908333333333335,
+          "fa_per_hour": 2.1498954911914003
+        },
+        {
+          "smoothing_s": 10,
+          "seizures": 3,
+          "detected": 3,
+          "sensitivity": 1.0,
+          "latencies_s": [
+            6,
+            3,
+            -2
+          ],
+          "false_alarms": 1,
+          "background_hours": 2.7908333333333335,
+          "fa_per_hour": 0.3583159151985667
+        }
+      ],
+      "robustness": {
+        "clean": {
+          "auc": 0.9466013986013986,
+          "balanced_accuracy": 0.8281573426573426,
+          "sensitivity": 0.6853146853146853,
+          "specificity": 0.971
+        },
+        "gaussian:20": {
+          "auc": 0.9470034965034965,
+          "balanced_accuracy": 0.8314038461538462,
+          "sensitivity": 0.6923076923076923,
+          "specificity": 0.9705
+        },
+        "gaussian:10": {
+          "auc": 0.9469458041958042,
+          "balanced_accuracy": 0.8299038461538462,
+          "sensitivity": 0.6923076923076923,
+          "specificity": 0.9675
+        },
+        "gaussian:5": {
+          "auc": 0.9464213286713287,
+          "balanced_accuracy": 0.8458863636363636,
+          "sensitivity": 0.7272727272727273,
+          "specificity": 0.9645
+        },
+        "gaussian:0": {
+          "auc": 0.9456503496503497,
+          "balanced_accuracy": 0.8618618881118881,
+          "sensitivity": 0.7762237762237763,
+          "specificity": 0.9475
+        },
+        "emg:20": {
+          "auc": 0.9460961538461539,
+          "balanced_accuracy": 0.8316538461538461,
+          "sensitivity": 0.6923076923076923,
+          "specificity": 0.971
+        },
+        "emg:10": {
+          "auc": 0.9424737762237763,
+          "balanced_accuracy": 0.8146748251748251,
+          "sensitivity": 0.6503496503496503,
+          "specificity": 0.979
+        },
+        "emg:5": {
+          "auc": 0.935006993006993,
+          "balanced_accuracy": 0.7447482517482518,
+          "sensitivity": 0.5034965034965035,
+          "specificity": 0.986
+        },
+        "emg:0": {
+          "auc": 0.9268951048951048,
+          "balanced_accuracy": 0.6346136363636363,
+          "sensitivity": 0.2727272727272727,
+          "specificity": 0.9965
+        },
+        "dropout:1": {
+          "auc": 0.9405524475524476,
+          "balanced_accuracy": 0.7969458041958042,
+          "sensitivity": 0.6083916083916084,
+          "specificity": 0.9855
+        },
+        "dropout:2": {
+          "auc": 0.9319493006993007,
+          "balanced_accuracy": 0.7539912587412587,
+          "sensitivity": 0.5174825174825175,
+          "specificity": 0.9905
+        },
+        "dropout:4": {
+          "auc": 0.9215489510489511,
+          "balanced_accuracy": 0.6343636363636364,
+          "sensitivity": 0.2727272727272727,
+          "specificity": 0.996
+        },
+        "dropout:8": {
+          "auc": 0.8920699300699301,
+          "balanced_accuracy": 0.513736013986014,
+          "sensitivity": 0.027972027972027972,
+          "specificity": 0.9995
+        },
+        "motion:2": {
+          "auc": 0.9460034965034965,
+          "balanced_accuracy": 0.8349003496503496,
+          "sensitivity": 0.6993006993006993,
+          "specificity": 0.9705
+        },
+        "motion:5": {
+          "auc": 0.9432202797202798,
+          "balanced_accuracy": 0.8386398601398601,
+          "sensitivity": 0.7202797202797203,
+          "specificity": 0.957
+        },
+        "motion:10": {
+          "auc": 0.917694055944056,
+          "balanced_accuracy": 0.8466118881118881,
+          "sensitivity": 0.7762237762237763,
+          "specificity": 0.917
+        },
+        "motion:20": {
+          "auc": 0.7852884615384615,
+          "balanced_accuracy": 0.7219283216783217,
+          "sensitivity": 0.6433566433566433,
+          "specificity": 0.8005
+        }
+      },
+      "training": {
+        "epochs": 100,
+        "lr": 0.001,
+        "final_loss": 7.788969519282319e-07,
+        "seconds": 219.40212095700008
+      }
+    },
+    "CP": {
+      "window": {
+        "auc": 0.6376457224471557,
+        "sensitivity": 0.04195804195804196,
+        "specificity": 0.9981088882253409,
+        "balanced_accuracy": 0.5200334650916915,
+        "precision": 0.24,
+        "f1": 0.07142857142857142,
+        "n_ictal": 143,
+        "n_background": 10047
+      },
+      "balanced_500s": {
+        "accuracy_mean": 0.8064000000000002,
+        "accuracy_std": 0.0033823069050575552,
+        "draws": 20
+      },
+      "events": [
+        {
+          "smoothing_s": 1,
+          "seizures": 3,
+          "detected": 2,
+          "sensitivity": 0.6666666666666666,
+          "latencies_s": [
+            37,
+            3
+          ],
+          "false_alarms": 16,
+          "background_hours": 2.7908333333333335,
+          "fa_per_hour": 5.733054643177067
+        },
+        {
+          "smoothing_s": 5,
+          "seizures": 3,
+          "detected": 0,
+          "sensitivity": 0.0,
+          "latencies_s": [],
+          "false_alarms": 0,
+          "background_hours": 2.7908333333333335,
+          "fa_per_hour": 0.0
+        },
+        {
+          "smoothing_s": 10,
+          "seizures": 3,
+          "detected": 0,
+          "sensitivity": 0.0,
+          "latencies_s": [],
+          "false_alarms": 0,
+          "background_hours": 2.7908333333333335,
+          "fa_per_hour": 0.0
+        }
+      ],
+      "robustness": {
+        "clean": {
+          "auc": 0.6278181818181818,
+          "balanced_accuracy": 0.519229020979021,
+          "sensitivity": 0.04195804195804196,
+          "specificity": 0.9965
+        },
+        "gaussian:20": {
+          "auc": 0.7125769230769231,
+          "balanced_accuracy": 0.5359615384615385,
+          "sensitivity": 0.07692307692307693,
+          "specificity": 0.995
+        },
+        "gaussian:10": {
+          "auc": 0.8010384615384616,
+          "balanced_accuracy": 0.6088811188811188,
+          "sensitivity": 0.23776223776223776,
+          "specificity": 0.98
+        },
+        "gaussian:5": {
+          "auc": 0.7667377622377622,
+          "balanced_accuracy": 0.6146136363636363,
+          "sensitivity": 0.2727272727272727,
+          "specificity": 0.9565
+        },
+        "gaussian:0": {
+          "auc": 0.6953601398601399,
+          "balanced_accuracy": 0.6095926573426573,
+          "sensitivity": 0.3146853146853147,
+          "specificity": 0.9045
+        },
+        "emg:20": {
+          "auc": 0.7701013986013986,
+          "balanced_accuracy": 0.5689265734265734,
+          "sensitivity": 0.14685314685314685,
+          "specificity": 0.991
+        },
+        "emg:10": {
+          "auc": 0.7338986013986014,
+          "balanced_accuracy": 0.5784125874125874,
+          "sensitivity": 0.17482517482517482,
+          "specificity": 0.982
+        },
+        "emg:5": {
+          "auc": 0.7002482517482518,
+          "balanced_accuracy": 0.5589335664335664,
+          "sensitivity": 0.13286713286713286,
+          "specificity": 0.985
+        },
+        "emg:0": {
+          "auc": 0.6775174825174826,
+          "balanced_accuracy": 0.5654265734265734,
+          "sensitivity": 0.14685314685314685,
+          "specificity": 0.984
+        },
+        "dropout:1": {
+          "auc": 0.5823986013986014,
+          "balanced_accuracy": 0.5157325174825175,
+          "sensitivity": 0.03496503496503497,
+          "specificity": 0.9965
+        },
+        "dropout:2": {
+          "auc": 0.61306993006993,
+          "balanced_accuracy": 0.510486013986014,
+          "sensitivity": 0.027972027972027972,
+          "specificity": 0.993
+        },
+        "dropout:4": {
+          "auc": 0.5625034965034965,
+          "balanced_accuracy": 0.504743006993007,
+          "sensitivity": 0.013986013986013986,
+          "specificity": 0.9955
+        },
+        "dropout:8": {
+          "auc": 0.5713461538461538,
+          "balanced_accuracy": 0.5212255244755245,
+          "sensitivity": 0.04895104895104895,
+          "specificity": 0.9935
+        },
+        "motion:2": {
+          "auc": 0.6337307692307692,
+          "balanced_accuracy": 0.5079895104895105,
+          "sensitivity": 0.02097902097902098,
+          "specificity": 0.995
+        },
+        "motion:5": {
+          "auc": 0.6346363636363637,
+          "balanced_accuracy": 0.524722027972028,
+          "sensitivity": 0.055944055944055944,
+          "specificity": 0.9935
+        },
+        "motion:10": {
+          "auc": 0.6427202797202797,
+          "balanced_accuracy": 0.542701048951049,
+          "sensitivity": 0.0979020979020979,
+          "specificity": 0.9875
+        },
+        "motion:20": {
+          "auc": 0.6420104895104896,
+          "balanced_accuracy": 0.5621695804195804,
+          "sensitivity": 0.16083916083916083,
+          "specificity": 0.9635
+        }
+      },
+      "training": {
+        "epochs": 15,
+        "lr": 0.001,
+        "final_loss": 0.042282384490197646,
+        "seconds": 744.2568632630009
+      }
+    },
+    "FT": {
+      "window": {
+        "auc": 0.9571433841365165,
+        "sensitivity": 0.6153846153846154,
+        "specificity": 0.9864636209813875,
+        "balanced_accuracy": 0.8009241181830015,
+        "precision": 0.39285714285714285,
+        "f1": 0.4795640326975477,
+        "n_ictal": 143,
+        "n_background": 10047
+      },
+      "balanced_500s": {
+        "accuracy_mean": 0.9129000000000002,
+        "accuracy_std": 0.0044485952839070485,
+        "draws": 20
+      },
+      "events": [
+        {
+          "smoothing_s": 1,
+          "seizures": 3,
+          "detected": 3,
+          "sensitivity": 1.0,
+          "latencies_s": [
+            2,
+            -3,
+            -7
+          ],
+          "false_alarms": 67,
+          "background_hours": 2.7908333333333335,
+          "fa_per_hour": 24.00716631830397
+        },
+        {
+          "smoothing_s": 5,
+          "seizures": 3,
+          "detected": 3,
+          "sensitivity": 1.0,
+          "latencies_s": [
+            9,
+            3,
+            -5
+          ],
+          "false_alarms": 1,
+          "background_hours": 2.7908333333333335,
+          "fa_per_hour": 0.3583159151985667
+        },
+        {
+          "smoothing_s": 10,
+          "seizures": 3,
+          "detected": 3,
+          "sensitivity": 1.0,
+          "latencies_s": [
+            10,
+            5,
+            7
+          ],
+          "false_alarms": 0,
+          "background_hours": 2.7908333333333335,
+          "fa_per_hour": 0.0
+        }
+      ],
+      "robustness": {
+        "clean": {
+          "auc": 0.9563566433566434,
+          "balanced_accuracy": 0.8009423076923077,
+          "sensitivity": 0.6153846153846154,
+          "specificity": 0.9865
+        },
+        "gaussian:20": {
+          "auc": 0.9545821678321679,
+          "balanced_accuracy": 0.8498898601398601,
+          "sensitivity": 0.7202797202797203,
+          "specificity": 0.9795
+        },
+        "gaussian:10": {
+          "auc": 0.9203339160839161,
+          "balanced_accuracy": 0.7769597902097902,
+          "sensitivity": 0.5804195804195804,
+          "specificity": 0.9735
+        },
+        "gaussian:5": {
+          "auc": 0.7789055944055944,
+          "balanced_accuracy": 0.6538356643356643,
+          "sensitivity": 0.32867132867132864,
+          "specificity": 0.979
+        },
+        "gaussian:0": {
+          "auc": 0.5193776223776224,
+          "balanced_accuracy": 0.5184755244755245,
+          "sensitivity": 0.04895104895104895,
+          "specificity": 0.988
+        },
+        "emg:20": {
+          "auc": 0.955201048951049,
+          "balanced_accuracy": 0.8289108391608392,
+          "sensitivity": 0.6783216783216783,
+          "specificity": 0.9795
+        },
+        "emg:10": {
+          "auc": 0.8375034965034965,
+          "balanced_accuracy": 0.6158811188811188,
+          "sensitivity": 0.23776223776223776,
+          "specificity": 0.994
+        },
+        "emg:5": {
+          "auc": 0.5898846153846153,
+          "balanced_accuracy": 0.5164825174825175,
+          "sensitivity": 0.03496503496503497,
+          "specificity": 0.998
+        },
+        "emg:0": {
+          "auc": 0.36171678321678324,
+          "balanced_accuracy": 0.5,
+          "sensitivity": 0.0,
+          "specificity": 1.0
+        },
+        "dropout:1": {
+          "auc": 0.9381993006993007,
+          "balanced_accuracy": 0.7464982517482518,
+          "sensitivity": 0.5034965034965035,
+          "specificity": 0.9895
+        },
+        "dropout:2": {
+          "auc": 0.9313846153846154,
+          "balanced_accuracy": 0.7127832167832168,
+          "sensitivity": 0.43356643356643354,
+          "specificity": 0.992
+        },
+        "dropout:4": {
+          "auc": 0.8883671328671329,
+          "balanced_accuracy": 0.6098881118881119,
+          "sensitivity": 0.22377622377622378,
+          "specificity": 0.996
+        },
+        "dropout:8": {
+          "auc": 0.8239195804195805,
+          "balanced_accuracy": 0.5169825174825174,
+          "sensitivity": 0.03496503496503497,
+          "specificity": 0.999
+        },
+        "motion:2": {
+          "auc": 0.9554807692307692,
+          "balanced_accuracy": 0.8031888111888112,
+          "sensitivity": 0.6223776223776224,
+          "specificity": 0.984
+        },
+        "motion:5": {
+          "auc": 0.9438863636363637,
+          "balanced_accuracy": 0.7697202797202798,
+          "sensitivity": 0.5594405594405595,
+          "specificity": 0.98
+        },
+        "motion:10": {
+          "auc": 0.9047937062937063,
+          "balanced_accuracy": 0.7619737762237762,
+          "sensitivity": 0.5524475524475524,
+          "specificity": 0.9715
+        },
+        "motion:20": {
+          "auc": 0.777284965034965,
+          "balanced_accuracy": 0.6615646853146853,
+          "sensitivity": 0.3706293706293706,
+          "specificity": 0.9525
+        }
+      },
+      "training": {
+        "epochs": 30,
+        "lr": 0.0001,
+        "final_loss": 0.0033584352101606782,
+        "seconds": 65.04155032100061
+      }
+    }
+  }
+}
