@@ -185,7 +185,7 @@ class SSFFN(nn.Module):
 
 class DTDGCSSFFN(nn.Module):
     def __init__(self, width=32, features=16, num_classes=2, cwt="legacy", temporal="legacy", context_s=1,
-                 stem=None, context=None):
+                 stem=None, context=None, readout="project"):
         super().__init__()
         if width < 1 or features < 2 or features % 2:
             raise ValueError("width must be positive and features must be positive and even")
@@ -200,12 +200,12 @@ class DTDGCSSFFN(nn.Module):
         channels = len(CHANNELS)
         self.context_s = context_s
         self.temporal_mode = temporal
-        self.stem, self.context = stem, context
+        self.stem, self.context, self.readout = stem, context, readout
         self.channel_gate = nn.Sequential(nn.Linear(channels, channels), nn.GELU(),
                                           nn.Linear(channels, channels), nn.Sigmoid())
         spatial_cls = MultiScaleMAGSCN if stem == "multiscale" else MAGSCN
         self.spatial = spatial_cls(channels, features, width)
-        self.spectral = DTDGCN(256, width, features, cwt)
+        self.spectral = DTDGCN(256, width, features, cwt, readout=readout)
         self.fusion = SSFFN(features, width, temporal)
         if context != "none":
             self.context_head = (CausalMultiScaleContext(2 * features, num_classes) if context == "causal"

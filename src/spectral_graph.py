@@ -4,7 +4,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from .montage import montage_masks, propagation_matrix
+from .montage import CHANNELS, montage_masks, propagation_matrix
 
 BAND_FREQUENCIES = ((0.5, 2, 3.5), (4.5, 6, 7.5), (8.5, 10, 11.5),
                     (14, 21, 28), (32, 41, 50))
@@ -79,17 +79,23 @@ class DualTopologyGraph(nn.Module):
 
 
 class DTDGCN(nn.Module):
-    def __init__(self, samples, width, features, cwt="legacy"):
+    def __init__(self, samples, width, features, cwt="legacy", readout="project"):
         super().__init__()
         if cwt not in ("legacy", "scales150"):
             raise ValueError(f"Unknown CWT variant: {cwt}")
+        if readout not in ("project", "channel_conv"):
+            raise ValueError(f"Unknown spectral readout: {readout}")
         self.cwt = MorletBank(samples) if cwt == "legacy" else ScaleBank(samples)
         self.embeddings = nn.ModuleList(
             nn.Sequential(nn.Linear(samples, width), nn.GELU(), nn.Linear(width, width), nn.GELU())
             for _ in BAND_FREQUENCIES
         )
         self.graphs = nn.ModuleList(DualTopologyGraph(width) for _ in BAND_FREQUENCIES)
-        self.project = nn.Linear(5 * width, features * width)
+        self.readout = readout
+        if readout == "project":
+            self.project = nn.Linear(5 * width, features * width)
+        else:
+            self.project = nn.Conv1d(len(BAND_FREQUENCIES) * len(CHANNELS), features, 1)
         self.features, self.width = features, width
         h, v = montage_masks()
         self.register_buffer("horizontal", propagation_matrix(h))
@@ -99,5 +105,7 @@ class DTDGCN(nn.Module):
         bands = self.cwt(x).unbind(dim=1)
         aggregated = [g(embed(band), self.horizontal, self.vertical)
                       for embed, g, band in zip(self.embeddings, self.graphs, bands, strict=True)]
+        if self.readout == "channel_conv":
+            return self.project(torch.cat(aggregated, dim=1))
         pooled = torch.cat(aggregated, dim=-1).mean(dim=1)
         return self.project(pooled).unflatten(-1, (self.features, self.width))

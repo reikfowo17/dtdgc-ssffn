@@ -86,7 +86,8 @@ def train(clips, targets, args, device, num_classes, on_epoch=None, model=None):
         model = DTDGCSSFFN(args.width, args.features, num_classes, cwt=getattr(args, "cwt", "legacy"),
                            temporal=getattr(args, "temporal", "legacy"),
                            context_s=getattr(args, "context_s", 1),
-                           stem=getattr(args, "stem", None), context=getattr(args, "context", None))
+                           stem=getattr(args, "stem", None), context=getattr(args, "context", None),
+                           readout=getattr(args, "readout", "project"))
     model = model.to(device)
     loader = DataLoader(TensorDataset(torch.from_numpy(clips), torch.from_numpy(targets)),
                         batch_size=args.batch_size, shuffle=True,

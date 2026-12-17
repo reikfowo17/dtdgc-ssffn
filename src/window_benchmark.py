@@ -174,7 +174,8 @@ def fit(x, y, normalizer, args, device, epochs, lr, model=None):
                           log_every=args.log_every, width=args.width, features=args.features,
                           cwt="scales150", temporal=getattr(args, "temporal", "moderntcn"),
                           context_s=getattr(args, "context_s", 1), arch=getattr(args, "arch", "dtdgc"),
-                          stem=getattr(args, "stem", None), context=getattr(args, "context", None))
+                          stem=getattr(args, "stem", None), context=getattr(args, "context", None),
+                          readout=getattr(args, "readout", "project"))
     model, history, seconds = train(normalizer(x), y, cfg, device, 2, model=model)
     return model, {"epochs": epochs, "lr": lr, "final_loss": history[-1], "seconds": seconds}
 

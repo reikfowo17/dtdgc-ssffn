@@ -340,7 +340,7 @@ def fold(case, manifest, args, device):
               'test_files': file_meta, 'protocol': 'chronological-holdout-or-cp-only',
               'temporal': getattr(args, 'temporal', 'moderntcn'), 'context_s': context_s,
               'arch': getattr(args, 'arch', 'dtdgc'), 'stem': getattr(args, 'stem', None),
-              'context': getattr(args, 'context', None),
+              'context': getattr(args, 'context', None), 'readout': getattr(args, 'readout', 'project'),
               'seed': args.seed, 'smoke': args.smoke, 'models': {},
               'source_cap': args.source_cap, 'channels': list(CHANNELS),
               'calibration_seconds': [n for n in BUDGETS if f'FT{n}' in fitted]}
@@ -427,12 +427,14 @@ def main():
     p.add_argument('--context', choices=('none', 'causal', 'mean'),
                    help='Ablation override: causal = V1 multi-scale head, mean = plain average of the last '
                         'context-s seconds (control for extra input); default: from --temporal/--context-s')
+    p.add_argument('--readout', choices=('project', 'channel_conv'), default='project',
+                   help='Spectral graph readout: project = original 320->3584 FC, channel_conv = channel-preserving 1x1 conv')
     p.add_argument('--log-every', type=int, default=0)
     p.add_argument('--device', default='auto')
     p.add_argument('--smoke', action='store_true')
     args = p.parse_args()
-    if args.arch == 'eegnet' and (args.context_s != 1 or args.stem or args.context):
-        p.error('eegnet takes single 1 s windows: no --context-s/--stem/--context')
+    if args.arch == 'eegnet' and (args.context_s != 1 or args.stem or args.context or args.readout != 'project'):
+        p.error('eegnet takes single 1 s windows: no --context-s/--stem/--context/--readout')
     args.cohort = args.cohort or CASES[args.dataset]
     cases = args.cases or args.cohort
     if set(args.cohort) - set(CASES[args.dataset]) or set(cases) - set(args.cohort):
