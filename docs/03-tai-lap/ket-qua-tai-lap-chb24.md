@@ -1,8 +1,8 @@
-# Báo cáo tổng hợp: tái lập DTDGC-SSFFN (Ma et al., 2026)
+# Kết quả tái lập DTDGC-SSFFN trên 24 ca CHB-MIT (Ma et al., 2026)
 
 *Bài báo:* Rui Ma et al., *Complex & Intelligent Systems* 12:240 (2026), DOI [10.1007/s40747-026-02358-5](https://doi.org/10.1007/s40747-026-02358-5). *Cập nhật:* 10/12/2026.
 
-Báo cáo này gộp ba nguồn: báo cáo tiến độ của nhóm (08/12/2026), email trả lời của tác giả thứ nhất Rui Ma ([author-reply.md](author-reply.md)), và lượt tái lập mới trên 24 ca CHB-MIT theo đúng mô tả trong email.
+Báo cáo này gộp ba nguồn: báo cáo tiến độ của nhóm (08/12/2026), [email trả lời của Rui Ma](../author-reply.md) và lượt tái lập độc lập trên 24 ca CHB-MIT theo mô tả trong email.
 
 ## Tóm tắt
 
@@ -16,7 +16,7 @@ Báo cáo này gộp ba nguồn: báo cáo tiến độ của nhóm (08/12/2026)
 |---|---|---|
 | A | Tái lập ban đầu trên 24 ca, chia chặt theo cơn, lấy cơn đầu làm train, test cân bằng theo 5 loại | Báo cáo nhóm, Bảng 1–2 |
 | B | Kiểm tra rò rỉ trên `chb01`: chia ngẫu nhiên, giới hạn 400 mẫu/loại, cắt chồng 50 % trước khi chia 80/20 | Báo cáo nhóm, trang 4; `results/01_reproduction/b_chb01_leakage_checks/` |
-| C | Gửi câu hỏi cho tác giả; Rui Ma trả lời 5 điểm | [author-reply.md](author-reply.md) |
+| C | Gửi câu hỏi cho tác giả; Rui Ma trả lời 5 điểm | [Phản hồi](../author-reply.md) |
 | D | Tái lập lại 24 ca theo email, chạy trên Kaggle 2×T4 với 2 learning rate | `src/author_run.py`, `results/01_reproduction/d_author_protocol_24cases/` |
 
 ## 2. Kết quả trung bình 24 ca (%, mean ± std giữa các ca)
@@ -86,7 +86,7 @@ Riêng `chb01`, đối chiếu với bước B (accuracy 2 / 3 / 5 lớp):
 4. **Giả thuyết rò rỉ (bước B) vẫn đứng vững.** Chỉ khi cửa sổ test và train dùng chung một nửa tín hiệu, các lớp tiền cơn mới tăng vọt từ 17–47 % lên 81–93 % trên `chb01`. Tuy vậy, email mô tả tập test lấy từ file khác, nên chưa thể khẳng định tác giả đã làm theo cách này.
 5. **Số liệu `eeg21` trong bài báo tự mâu thuẫn, kể cả khi tính F1 trung bình theo nhãn.** Bài báo báo cáo F1 = 99,99 % với Precision = 99,34 % ở bài toán 3 lớp. F1 trung bình 99,99 % đòi hỏi F1 từng lớp đạt khoảng 99,97 % trở lên. Khi đó precision và recall của từng lớp phải từ khoảng 99,94 % trở lên, nên precision trung bình không thể là 99,34 %. Vì vậy, cách tính F1 mà tác giả nêu trong email không giải thích được con số này.
 
-6. **Confusion matrix tác giả gửi kèm email** ([ảnh](author-confusion-matrix.png)) là ma trận 5 lớp, chuẩn hóa theo hàng. Mọi ô là bội của 0,01 và mỗi hàng cộng lại bằng 1,00, khớp với **100 cửa sổ mỗi lớp**, xác nhận tập test 5 × 100 = 500 s. Tính ngược từ ma trận: đúng 493/500 mẫu, Acc = Sen trung bình = 98,6 %, Precision trung bình = 98,61 %, F1 trung bình = 98,60 %. Con số này không khớp dòng `chb01` của Bảng 1 (97,73 %), nên nhiều khả năng đây là ma trận minh họa của một ca hoặc một lần chạy khác. Tác giả đạt 98–99 % ở ba lớp tiền cơn, trong khi bản tái lập chỉ đạt 21–26 %.
+6. **Ma trận nhầm lẫn tác giả gửi kèm email** ([ảnh](../author-confusion-matrix.png)) có 5 lớp, chuẩn hóa theo hàng. Các ô là bội của 0,01, phù hợp với giả định 100 cửa sổ mỗi lớp nhưng không xác nhận được cỡ mẫu từ ma trận làm tròn. Với giả định này, kết quả tương ứng 493/500 mẫu đúng, Acc = Sen trung bình = 98,6 %, Precision trung bình = 98,61 %, F1 trung bình = 98,60 %. Chưa xác nhận đây là lần chạy nào vì số này khác dòng `chb01` của Bảng 1 (97,73 %). Ma trận cho 98–99 % ở ba lớp tiền cơn, trong khi bản tái lập chỉ đạt 21–26 %.
 7. **Cách tính chỉ số trong Bảng 1 cần hỏi lại.** Với tập test cân bằng như ma trận trên, Acc phải bằng Sen trung bình theo lớp. Thế nhưng ở bài toán 5 lớp, hầu hết các dòng của Bảng 1 lại có Acc = Pre và F1 = Sen, còn Acc ≠ Sen (ví dụ `chb02`: 98,14 = 98,14 và 98,44 = 98,44; `chb03`: 99,18 = 99,18 và 98,77 = 98,77). Precision lấy trung bình kiểu micro luôn bằng accuracy, nên cột Pre có thể đã được tính theo cách đó. Việc F1 bằng Sen thì khó xảy ra với một tập test cân bằng. Đây mới là quan sát, chưa phải kết luận.
 
 ## 4b. Thí nghiệm cách chia dữ liệu (chb01–08, lr 1e-4)
@@ -129,7 +129,7 @@ Nhận xét:
 
 ## 5. Giả định và giới hạn
 
-- Các điểm bài báo và email đều không nói rõ: batch size 32; z-score fit trên tập train; mức nhiễu bằng 0,1 × độ lệch chuẩn từng kênh; lưới scale tuyến tính `f_k = k·fs/300`; ModernTCN dùng kernel lớn 51 + kernel nhỏ 5, ffn_ratio 2, dropout 0,1; ma trận kề dựng lại từ Fig. 4; bài toán 3/5 lớp test 100 cửa sổ mỗi loại, bổ sung file liền trước khi thiếu tiền cơn I; với các ca ngoài `chb01`, file test được chọn ngẫu nhiên tối đa 3 đợt sau đợt train. Danh sách chi tiết nằm trong [author-reply.md](author-reply.md).
+- Các điểm bài báo và email đều không nói rõ: batch size 32; z-score fit trên tập train; mức nhiễu bằng 0,1 × độ lệch chuẩn từng kênh; lưới scale tuyến tính `f_k = k·fs/300`; ModernTCN dùng kernel lớn 51 + kernel nhỏ 5, ffn_ratio 2, dropout 0,1; ma trận kề dựng lại từ Fig. 4; bài toán 3/5 lớp test 100 cửa sổ mỗi loại, bổ sung file liền trước khi thiếu tiền cơn I; với các ca ngoài `chb01`, file test được chọn ngẫu nhiên tối đa 3 đợt sau đợt train. Xem [giả định của nhóm](../author-reply.md).
 - Mỗi cấu hình chỉ chạy 1 seed (seed 7). Tập test 500 s là nhỏ: độ lệch chuẩn giữa 20 lần rút test vào khoảng 1–2 điểm.
 - Bước D chưa bao gồm Helsinki.
 

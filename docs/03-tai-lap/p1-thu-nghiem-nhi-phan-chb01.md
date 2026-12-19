@@ -1,4 +1,6 @@
-# P1 binary experiment: DTDGC-SSFFN paper approximation
+# P1: thử nghiệm nhị phân ban đầu trên chb01
+
+Ghi chú trước khi nhận [phản hồi của tác giả](../author-reply.md). Xem [kết quả tái lập 24 ca](ket-qua-tai-lap-chb24.md) cho cấu hình sau đó.
 
 Reference: [Ma et al., 2026](https://doi.org/10.1007/s40747-026-02358-5), Fig. 3–4, Eq. (5)–(12), Experiment setup (p. 11), CHB-MIT `chb01` in Table 1 (p. 8).
 

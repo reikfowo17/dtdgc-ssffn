@@ -1,4 +1,4 @@
-# DTDGC-SSFFN: khả năng tái lập toàn bộ thí nghiệm
+# Kiểm kê nhãn CHB-MIT và Helsinki để tái lập DTDGC-SSFFN
 
 Phạm vi: [Ma et al., 2026](https://doi.org/10.1007/s40747-026-02358-5), Bảng 1–2. Hai bảng chính có 30 ca ghi EEG × 3 bài toán (2/3/5 lớp) = 90 cấu hình chính. Các so sánh DCN/EEGNet/TCN, ablation mô-đun, biến thể graph, so sánh ModernTCN/LSTM/Bi-GRU, t-SNE, attention maps và số tham số/thời gian là giai đoạn sau.
 
@@ -47,7 +47,7 @@ Kiểm kê thử trên timeline công khai, dùng cửa sổ 1 s không overlap 
 
 ## Thứ tự triển khai
 
-1. **Xác nhận protocol:** xin danh sách cửa sổ và cấu hình gốc; ưu tiên `chb01` 2 lớp để xác nhận phép chấm, ba ca Helsinki nêu trên để xác nhận cách chia, và cách sinh 400 mẫu ictal. Xem [audit `chb01`](../results/03-p1-chb01-gpu-diagnostic/protocol-audit.md).
+1. **Xác nhận protocol:** xin danh sách cửa sổ và cấu hình gốc; ưu tiên `chb01` 2 lớp để xác nhận phép chấm, ba ca Helsinki nêu trên để xác nhận cách chia, và cách sinh 400 mẫu ictal. Xem [phản hồi về chb01 và giả định tái lập](../author-reply.md).
 2. **Bản độc lập có thể làm ngay:** xây manifest theo ca, đọc EDF tuần tự để tiết kiệm đĩa, và lưu điểm từng EDF để chạy tiếp khi gián đoạn. Chốt quy tắc nhãn 5 lớp, suy ra 3/2 lớp theo quy tắc ghi trước, tách đoạn không giao nhau, báo rõ ca/nhóm không đủ hỗ trợ và mẫu số. Giữ kết quả test liên tục hiện có làm mốc, không dùng nó chọn split hoặc ngưỡng cho bản tái lập.
 3. **Đối chiếu mô hình:** montage và hai ma trận kề, cấu hình CWT/MAGSCN/SSFFN/ModernTCN, tham số theo cùng cấu hình 5 lớp, quy tắc z-score và checkpoint. Hiện runner chỉ hỗ trợ CHB-MIT 2 lớp; chưa có runner Helsinki hoặc đánh giá đa lớp.
 4. **Tái tạo bảng:** chạy pilot CHB-MIT 2/3/5 lớp, kiểm tra nhãn và số đếm; sau đó chạy rộng trên các ca đủ điều kiện. Với Helsinki, xác minh nhãn và split trước khi chạy các ca vướng. Lưu phiên bản dữ liệu, manifest, config, seed, checkpoint, logit, cách gộp metric. Chạy ablation và tái tạo các hình sau khi Bảng 1–2 đã ổn định.

@@ -1,4 +1,6 @@
-# Kế hoạch đánh giá baseline DTDGC-SSFFN (trước khi cải tiến)
+# Nhật ký benchmark 76 cơn và các đợt ablation sau đó
+
+> Phần đầu ghi lại `02_window_benchmark_old`. Từ mục “Ablation run” là đợt khác. Dùng [quy trình hiện tại](../02-benchmark/chia-du-lieu-va-kiem-tra-output.md) để đọc kết quả 174 cơn.
 
 Mục tiêu: đo DTDGC-SSFFN theo protocol sạch ở những khía cạnh mà bài báo không báo cáo, để biết model yếu ở đâu rồi mới chọn hướng cải tiến (đồ thị động, đa thang thời gian, gated fusion). Baseline so sánh là model do nhóm tự huấn luyện, **không phải** con số trong Table 1.
 
@@ -48,7 +50,7 @@ Chạy trên Kaggle 2×T4: bước `bundle` chạy tuần tự trên CPU, sau đ
 
 ## Kết quả lượt chạy Kaggle (11/12/2026)
 
-[Job benchmark](https://www.kaggle.com/code/adonis122/dtdgc-ssffn-benchmark) đã hoàn tất. Đã tải [bảng tổng hợp](../results/02_window_benchmark_old/results/benchmark/summary.md), đủ 24 báo cáo JSON và 24 tệp xác suất NPZ; mỗi ca có PS, CP và FT. Các chỉ số cửa sổ và tỷ lệ phát hiện/báo giả tổng hợp đã được đối chiếu với báo cáo từng ca. Tập test có 76 cơn trong các file đã chọn.
+[Job benchmark](https://www.kaggle.com/code/adonis122/dtdgc-ssffn-benchmark) đã hoàn tất. Đã tải [bảng tổng hợp](../../results/02_window_benchmark_old/results/benchmark/summary.md), đủ 24 báo cáo JSON và 24 tệp xác suất NPZ; mỗi ca có PS, CP và FT. Các chỉ số cửa sổ và tỷ lệ phát hiện/báo giả tổng hợp đã được đối chiếu với báo cáo từng ca. Tập test có 76 cơn trong các file đã chọn.
 
 - **Theo cửa sổ:** AUC / balanced accuracy lần lượt là **92,2 / 85,1%** (PS), **79,4 / 71,5%** (CP) và **92,7 / 84,5%** (FT).
 - **Theo cơn, làm trơn 10 giây:** PS phát hiện **70/76** cơn với **1,46 báo giả/giờ**; CP **51/76** với **6,20 báo giả/giờ**; FT **73/76** với **1,60 báo giả/giờ**. Độ trễ trung vị của các cơn phát hiện được lần lượt là 7, 6 và 7 giây. Giá trị 10 giây là một cấu hình đã đo trên test; cần chọn cấu hình trên validation nếu dùng làm điểm vận hành chính.
@@ -83,7 +85,7 @@ Results download to `results/05_ablation_chb_s7/<tag>/results/`. Then run `pytho
 Full table: `results/05_ablation_chb_s7/comparison.md`. Each run was compared with `baseline-logit`:
 - on the same cases;
 - with chb01 and chb21 merged into one subject (23 subjects);
-- with FA/h calibrated by nested leave-one-patient-out (`src/fa_calibration.py`, on the tail `1-p` computed from logits).
+- with FA/h calibrated on other folds' predictions (`src/fa_calibration.py`, on the tail `1-p` computed from logits). See [calibration limits](../fa-calibration-plan.md).
 
 Checks:
 - The `baseline-logit` rerun is identical to the original baseline: the largest probability difference is 6e-8.

@@ -1,4 +1,6 @@
-# Tự phản biện: cách chia dữ liệu và cải tiến V1 (15/12/2026)
+# Phản biện về cách chia dữ liệu và cải tiến V1
+
+> Ghi chú ngày 15/12/2026. Cập nhật phần hiệu chỉnh ngày 19/12. Đối chiếu [tiến độ hiện tại](../workspace-spec-memory.md) trước khi dùng các kế hoạch bên dưới.
 
 Mục tiêu là đoán trước những gì phản biện RAIDS sẽ hỏi, kèm số liệu đã đo và cách xử lý trước hạn 01/01/2027.
 Mỗi nhận định có nhãn: **đo** (chạy trên dữ liệu thật), **suy luận** (đọc code), hoặc **đoán**.
@@ -17,7 +19,7 @@ Mỗi nhận định có nhãn: **đo** (chạy trên dữ liệu thật), **suy
   - **FT60/180/300:**
     - Bắt đầu từ model CP.
     - Lấy tối đa một nửa ngân sách là giây cơn đầu tiên. Phần còn lại là **những giây nền sớm nhất** của bản ghi.
-- **Hiệu chỉnh FA/h:** leave-one-patient-out lồng nhau, chọn trên vùng test của các bệnh nhân khác.
+- **Hiệu chỉnh FA/h:** chọn hậu nghiệm trên dự đoán từ các fold khác. Xem [phạm vi độc lập](../fa-calibration-plan.md).
 
 ## 2. Phản biện có thể hỏi gì
 
@@ -89,7 +91,7 @@ Mỗi nhận định có nhãn: **đo** (chạy trên dữ liệu thật), **suy
 - Cách xử lý: ghi rõ trong bài, và khóa cấu hình V1 từ ngày 15/12, không chỉnh thêm sau khi có kết quả.
 
 **m4. Hiệu chỉnh dùng vùng test của bệnh nhân khác.** (suy luận)
-- Đây là leave-one-patient-out lồng nhau, không rò rỉ nhãn của bệnh nhân đang test.
+- Không chọn trực tiếp trên nhãn test của đích. Tuy nhiên, các mô hình CP tạo dự đoán để hiệu chỉnh có thể đã học từ đích. Cần tách validation theo người bên trong từng fold để loại đường phụ thuộc này.
 - Cách xử lý: gọi đúng tên phương pháp. Báo cáo các trường hợp vượt ngân sách FA/h, ví dụ CP trên 26 ca chung ở Helsinki là 1,69 FA/h.
 
 **m5. Đọc kết quả ablation phải đúng cặp.** (suy luận)

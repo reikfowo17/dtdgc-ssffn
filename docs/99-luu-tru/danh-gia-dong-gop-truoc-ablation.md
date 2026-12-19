@@ -1,4 +1,6 @@
-# Đánh giá mức đóng góp: protocol đánh giá mới và các cải tiến DTDGC-SSFFN
+# Đánh giá đóng góp trước khi có đủ kết quả ablation
+
+> Bản nhận xét lịch sử. Số seed, trạng thái baseline và tài liệu tham khảo dưới đây phản ánh thời điểm viết. Khi viết bài, xem [đối chiếu 10 nghiên cứu](../01-nghien-cuu/doi-chieu-10-nghien-cuu-eeg.md). CG-MambaNet nghiên cứu dự đoán trước cơn, không dùng làm mốc phát hiện cơn.
 
 Ngày 15/12/2026. Khung đánh giá: `supervisor-skills / idea-evaluator`, gồm audit lỗi chí mạng, chấm 5 chiều, thử tiềm năng đổi hướng và kiểm tra khả thi. Số liệu của nhóm lấy từ `results/`. Số liệu của các paper khác chủ yếu lấy từ abstract và đoạn trích kết quả tìm kiếm, chưa đọc toàn văn. Những chỗ chưa kiểm chứng được đánh dấu *(chưa kiểm chứng)*.
 

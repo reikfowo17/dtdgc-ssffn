@@ -1,6 +1,6 @@
 # Trả lời của tác giả (Rui Ma, China University of Petroleum) và cách repo áp dụng
 
-Email trả lời cho [câu hỏi tái lập](dtdgc-ssffn-author-email.md). Tác giả không công bố dữ liệu thô và code. Runner: `python -m src.author_run` ([author_protocol.py](../src/author_protocol.py), [author_run.py](../src/author_run.py)).
+Email trả lời cho [câu hỏi tái lập](03-tai-lap/cau-hoi-gui-tac-gia.md). Tác giả không công bố dữ liệu thô và code. Runner: `python -m src.author_run` ([author_protocol.py](../src/author_protocol.py), [author_run.py](../src/author_run.py)).
 
 ## Tác giả xác nhận
 

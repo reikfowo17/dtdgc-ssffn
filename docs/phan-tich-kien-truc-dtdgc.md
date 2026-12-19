@@ -1,4 +1,6 @@
-# Phân tích kiến trúc DTDGC-SSFFN: từng khối, vì sao điểm cao khi chia rò rỉ và thua khi chia sạch
+# Phân tích kiến trúc DTDGC-SSFFN và ảnh hưởng của cách chia dữ liệu
+
+> Xem [kết quả CP và bản V1 + Channel Conv](workspace-spec-memory.md). Các phép thử rò rỉ dưới đây do nhóm chủ động tạo. Chúng không xác định cách tác giả gốc đã thực hiện thí nghiệm. Các mức FA/h là mục tiêu [hiệu chỉnh hậu nghiệm](fa-calibration-plan.md).
 
 <p class="tag">Nhóm NCKH dtdgc-ssffn · bản 3 sau hai vòng phản biện · 17/12/2026 · Bài được phân tích: Ma và cộng sự, <i>Complex &amp; Intelligent Systems</i> 2026, DOI 10.1007/s40747-026-02358-5</p>
 
@@ -42,7 +44,7 @@ Theo mục Experiment setup của paper: cửa sổ trượt 1 giây; chỉ cơn
 
 Nhóm đã cài lại toàn bộ kiến trúc, vì tác giả không công bố code. Bản cài có 1.414.821 tham số. Bảng 9 của paper ghi 1.428 nghìn *[đo; paper]*.
 
-Kết quả tái lập theo protocol tác giả mô tả qua email, 24 ca, lr 1e-4: **91,9 / 63,9 / 36,5 %** cho 2 / 3 / 5 lớp *[đo, docs/bao-cao-tong-hop.md]*. Với lr 0,01 như paper, bản cài không hội tụ: cả 72/72 lần chạy có lúc loss vượt 100, và kết quả chỉ đạt 83,8 / 55,0 / 28,6 % *[đo]*.
+[Kết quả tái lập](03-tai-lap/ket-qua-tai-lap-chb24.md) theo protocol tác giả mô tả qua email, 24 ca, lr 1e-4: **91,9 / 63,9 / 36,5 %** cho 2 / 3 / 5 lớp. Với lr 0,01 như paper, 72/72 lần chạy có lúc loss vượt 100, và kết quả đạt 83,8 / 55,0 / 28,6 % *[đo]*.
 
 ## 2. Sơ đồ tổng thể và dòng chảy kích thước
 
@@ -116,7 +118,7 @@ Mỗi khối gồm bốn phần: paper nói gì, nhóm cài thế nào, ý tư�
 **Ý tưởng:** cửa sổ ngắn cho độ trễ phát hiện thấp, hợp với phát hiện cơn theo thời gian thực.
 
 **Vấn đề (thiết kế paper):**
-- **Cửa sổ 1 giây quá ngắn cho bài toán tiền cơn.** Thay đổi tiền cơn, nếu có, diễn ra ở thang phút. Một giây EEG khó chứa thông tin để phân biệt "40 phút trước cơn" với "20 phút trước cơn" *[suy luận]*. Theo protocol email (24 ca, lr 1e-4, lần rút test đầu), độ nhạy các lớp tiền cơn I/II/III chỉ 25 / 22 / 26 %, lớp giữa các cơn 36 % *[đo, docs/bao-cao-tong-hop.md:84]*. Với 5 lớp cân bằng, đoán ngẫu nhiên cho 20 %.
+- **Cửa sổ 1 giây có thể quá ngắn cho bài toán tiền cơn.** Một giây EEG khó chứa thông tin để phân biệt "40 phút trước cơn" với "20 phút trước cơn" *[suy luận]*. Theo [protocol email](03-tai-lap/ket-qua-tai-lap-chb24.md) (24 ca, lr 1e-4, lần rút test đầu), độ nhạy các lớp tiền cơn I/II/III chỉ 25 / 22 / 26 %, lớp giữa các cơn 36 %. Với 5 lớp cân bằng, đoán ngẫu nhiên cho 20 %.
 - Cửa sổ ngắn còn làm mỗi cửa sổ rất giống cửa sổ liền kề. Đây là điều kiện để rò rỉ phát huy tác dụng (mục 5.1).
 
 ### 3.2 Cổng kênh theo phương sai (Eq. 1–3)
@@ -218,15 +220,15 @@ Mỗi khối gồm bốn phần: paper nói gì, nhóm cài thế nào, ý tư�
 **Vấn đề:**
 - **(bản cài)** Không có global pooling, nên trọng số phân loại gắn với từng ô của bản đồ 56 × 64 *[đo code]*.
 - **(cả hai)** Không có tập validation, không dừng sớm. Với lr 1e-4 trên chb01, loss train cuối cùng chỉ còn 1e-6 đến 8e-3 ở cả 3 bài toán, tức model khớp gần như hoàn toàn 2.000 mẫu train *[đo, results/01_reproduction/d_author_protocol_24cases/lr1e-4/chb01_*class.json]*.
-- Trong benchmark sạch, xác suất của DTDGC bằng đúng 1,0 ở 3 % số giây nền của PS CHB. Một phần là do lưu xác suất ở float32, phần còn lại là model quá tự tin *[đo, docs/fa-calibration-plan.md:58]*.
+- Trong benchmark liên tục, xác suất lưu ở dạng float32 của DTDGC bằng đúng 1,0 ở 3 % số giây nền của PS CHB. Xem [đánh giá bão hòa xác suất](fa-calibration-plan.md).
 
 ## 4. Protocol, ablation và baseline của paper
 
 ### 4.1 Cách chia dữ liệu
 
-Paper viết rằng dữ liệu test không xuất hiện trong tập train, và cửa sổ chồng 50 % chỉ dùng để bổ sung tập train *[paper]*. Paper không nói cách rút cửa sổ test. Qua email, tác giả cho biết thêm: các cơn cách nhau dưới 1 giờ gộp thành một đợt, và tập test 500 giây (trong đó 400 giây không cơn) lấy từ `chb01_15`, `chb01_21`, `chb01_26` *[docs/author-reply.md:9]*. Con số 100 cửa sổ mỗi lớp ở bài toán 3 và 5 lớp là giả định của nhóm, sau đó được ma trận nhầm lẫn tác giả gửi củng cố *[docs/author-reply.md:22, docs/bao-cao-tong-hop.md:89]*. Bước lệch 0,5 giây là lựa chọn của nhóm cho cụm "cửa sổ chồng" trong email.
+Paper viết rằng dữ liệu test không xuất hiện trong tập train, và cửa sổ chồng 50 % chỉ dùng để bổ sung tập train *[paper]*. Paper không nói cách rút cửa sổ test. Qua [email](author-reply.md), tác giả cho biết thêm: các cơn cách nhau dưới 1 giờ gộp thành một đợt, và tập test 500 giây (trong đó 400 giây không cơn) lấy từ `chb01_15`, `chb01_21`, `chb01_26`. Con số 100 cửa sổ mỗi loại ở bài toán 3 và 5 lớp là [giả định của nhóm](03-tai-lap/ket-qua-tai-lap-chb24.md). Bước lệch 0,5 giây là lựa chọn của nhóm cho cụm "cửa sổ chồng" trong email.
 
-Làm đúng như vậy, nhóm chỉ đạt 91,9 / 63,9 / 36,5 %. Khi **sinh mẫu trước rồi mới chia**, trung bình 8 ca chb01–08 đạt khoảng 98–99 % ở 2 lớp, ngang Bảng 1. Ở 5 lớp, cách chia rò rỉ mạnh nhất cũng chỉ đạt 76 %, vẫn thấp hơn Bảng 1 khoảng 22 điểm *[đo, docs/bao-cao-tong-hop.md:124-126]*. Vì vậy, rò rỉ giải thích được phần lớn khoảng cách ở 2 lớp, nhưng chưa đủ để giải thích con số 97,87 % ở 5 lớp.
+Với các giả định này, nhóm đạt 91,9 / 63,9 / 36,5 % trên 24 ca. Trong [thử nghiệm riêng trên chb01–08](../results/07_leakage_probes_chb01-08/summary.md), sinh cửa sổ chồng trước rồi chia ngẫu nhiên cho khoảng 98–99 % ở 2 lớp và 75,6 % ở 5 lớp với DTDGC. Thử nghiệm cho thấy độ nhạy của kết quả với cách chia, chưa giải thích được nguồn gốc chênh lệch với bài báo.
 
 ### 4.2 Ablation của paper (Bảng 3, CHB-MIT, accuracy %)
 
@@ -390,7 +392,7 @@ Benchmark quét EEG liên tục và giữ các cơn sau để test. Ngưỡng v�
 | CP (23) | +3,1 (CI chứa 0) | −2,7 (CI chứa 0) |
 | FT60 (23) / FT180 (22) / FT300 (21) | −2,5 / −5,4 / −2,8 (CI chứa 0) | −3,1 / −0,2 / +1,8 (CI chứa 0) |
 
-p là kiểm định Wilcoxon cặp trên độ nhạy từng bệnh nhân. CI là bootstrap theo bệnh nhân. Báo cáo không hiệu chỉnh cho 10 phép so sánh (5 kịch bản × 2 mức FA/h). Kết quả PS đã được ghi thành giả thuyết trước khi chạy hai seed mới, và trên hai seed mới riêng, p = 0,008 và 0,033, vẫn qua hiệu chỉnh Holm cho 2 phép thử *[đo, docs/benchmark-plan.md:137]*.
+p là kiểm định Wilcoxon cặp trên độ nhạy từng bệnh nhân. CI là bootstrap theo bệnh nhân. Báo cáo không hiệu chỉnh cho 10 phép so sánh (5 kịch bản × 2 mức FA/h). Kết quả PS đã được ghi thành giả thuyết trước khi chạy hai seed mới, và trên hai seed mới riêng, p = 0,008 và 0,033, vẫn qua hiệu chỉnh Holm cho 2 phép thử. Xem [nhật ký ablation](99-luu-tru/nhat-ky-benchmark-76-con-va-ablation.md).
 
 AUC theo cửa sổ (trung bình 24 bệnh nhân, từng seed) thấp hơn ở DTDGC: PS 0,876–0,888 so với 0,906–0,924, CP 0,786–0,804 so với 0,838–0,845 *[đo từ các file kết quả từng bệnh nhân trong `results/05_ablation_chb_s7` và `results/06_seeds_eegnet_vs_dtdgc`]*.
 
@@ -426,11 +428,19 @@ Các công trình dưới đây giải những bài toán khác nhau và dùng c
 | Ali và cộng sự 2024 (R. Soc. Open Sci.) | Phát hiện cơn, độ nhạy | So sánh các cách chia trên CHB-MIT | Ngẫu nhiên và theo bệnh nhân | Độ nhạy đoạn 91,9 % (ngẫu nhiên) so với 64–67 % (theo bệnh nhân) | Đọc từ nguồn |
 | Brookshire và cộng sự 2024 (Front. Neurosci.) | Phát hiện cơn, accuracy | Rò rỉ theo đoạn, bộ Siena | Theo đoạn và theo bệnh nhân | 79,1 % so với 65,1 %; chỉ 27 % trong 63 bài tổng quan tránh rõ rò rỉ | Đọc từ nguồn |
 | Del Pup và cộng sự 2025 (arXiv, preprint) | Bệnh lý, BCI | Hơn 100.000 model EEG | k-fold và bỏ ra N bệnh nhân | ShallowConvNet (< 100 nghìn tham số) tốt nhất khi tách bệnh nhân; T-ResNet (khoảng 1 triệu) thấp nhất ở bài AD và BCI | Đọc từ nguồn |
+| Cuộc thi SzCORE 2025 (Dan, Shahbazinia, Kechris, Atienza; arXiv 2505.18191 v2, preprint) | Phát hiện cơn, chấm theo sự kiện SzCORE | 28 thuật toán của 19 đội, được train trên dữ liệu tùy chọn (CHB-MIT, Siena, TUSZ…) | Tập test riêng, chưa công bố: 65 bệnh nhân, 4.360 giờ, 398 cơn (Filadelfia, Đan Mạch) | F1 tốt nhất 32 % (SeizureTransformer: độ nhạy 37 %, độ chính xác 29 %, 1,34 báo sai/ngày); top 5 có độ nhạy 30–58 %, 1,3–14 báo sai/ngày; trung vị F1 khoảng 6 % (tính từ Bảng 1). Tác giả ghi nhận gần như mọi thuật toán tự báo điểm cao hơn nhiều so với kết quả trên tập test độc lập | Đọc phần đầu toàn văn bản v2. Tóm tắt bản v1 ghi F1 43 % (độ chính xác 45 %), bản v2 sửa thành 32 % |
+| CBraMod (Wang và cộng sự 2025, ICLR) | Phát hiện cơn, balanced accuracy / AUC-PR / AUROC, cửa sổ 10 s | Mô hình nền, tiền huấn luyện trên TUEG | Giao thức của BIOT: train chb01–19, validation chb20–21, test chb22–23; 16 kênh lưỡng cực | CBraMod 0,740 / 0,369 / 0,889; LaBraM-Base 0,708 / 0,329 / 0,868; BIOT 0,707 / 0,328 / 0,876; EEGNet 0,566 / 0,191 / 0,805 | Đọc Bảng 8 từ toàn văn |
+| Johny và Sankoorikal 2026 (arXiv 2611.26929, preprint) | Kiểm toán giao thức CHB-MIT của BIOT | Tái lập một bài MICCAI 2026 báo mức tăng 29,5–36,2 điểm AUROC khi thích nghi mô hình nền | Giao thức trên, cộng 5 vòng xoay bệnh nhân | Khi so khớp bộ phân loại tuyến tính, mức tăng còn −1,1 đến +5,7 điểm, không khoảng tin cậy nào loại trừ 0. Giao thức chỉ test trên 2 bệnh nhân, gán nhãn dương tính chỉ khi cửa sổ chứa điểm bắt đầu hoặc kết thúc cơn, 82 % cửa sổ dương tính trong test là bản trùng, 61 % cửa sổ thực sự trong cơn bị gán nhãn âm. Ít nhất 14 bài dùng giao thức này | Đọc tóm tắt và phần đầu toàn văn; các con số 82 % và 61 % lấy qua bản tóm tắt phần sau, cần kiểm chứng nguồn thực tế |
+| Các bài phân pha tiền cơn khác trên CHB-MIT | Phân loại nhiều pha, accuracy theo cửa sổ | CNN thời gian + phổ (BSPC 2022); bài 4 giai đoạn (IJECE); CNN trên tín hiệu thô (Front. Neuroinform. 2018) | Chủ yếu chia trong cùng bản ghi | 86,25 % (3 khoảng con tiền cơn), 84,4 % (4 giai đoạn), 47,9 % (3 lớp: giữa cơn, tiền cơn, trong cơn) | Chỉ đọc đoạn trích từ kết quả tìm kiếm, cần kiểm chứng nguồn thực tế |
+| Dự đoán cơn theo từng bệnh nhân bằng đồ thị (CLEP, IEEE; MS-SSA-HGCN, KBS 2026) | Dự đoán cơn, độ nhạy và FPR/h | Đồ thị động hoặc phân cấp, kết hợp phổ | Theo từng bệnh nhân | CLEP: độ nhạy 96,7 %, 0,072 lần/giờ. MS-SSA-HGCN: AUC 0,935, 0,071 lần/giờ | Trang IEEE và ScienceDirect chặn truy cập; chỉ có đoạn trích, cần kiểm chứng nguồn thực tế |
 
 Nhận xét:
 - **Về kiến trúc,** các bài graph trong bảng dùng đồ thị phụ thuộc dữ liệu (tương quan hoặc học được). DTDGC-SSFFN dùng đồ thị cố định theo montage và cửa sổ 1 giây.
 - **Về đánh giá,** chuẩn hiện nay là chấm theo sự kiện trên EEG liên tục, báo cáo độ nhạy kèm số báo động sai theo thời gian (SzCORE), và tách bệnh nhân hoặc tách theo thời gian. Paper chỉ báo accuracy theo cửa sổ trên tập test cân bằng 500 giây.
-- **Với dự đoán cơn,** chuẩn từ Maiwald và cộng sự (2004) dùng đặc trưng độ nhạy theo tỉ lệ dự đoán sai, có định nghĩa khoảng xuất hiện cơn (SOP) và khoảng báo trước (SPH), và so với một bộ dự đoán ngẫu nhiên *(Cần kiểm chứng nguồn thực tế: chưa đọc toàn văn)*. Đợt tìm kiếm với khoảng 30 truy vấn không tìm thấy bài nào khác báo cáo phân 3 pha tiền cơn đạt 98–99 %.
+- **Với dự đoán cơn,** chuẩn từ Maiwald và cộng sự (2004) dùng đặc trưng độ nhạy theo tỉ lệ dự đoán sai, có định nghĩa khoảng xuất hiện cơn (SOP) và khoảng báo trước (SPH), và so với một bộ dự đoán ngẫu nhiên *(Cần kiểm chứng nguồn thực tế: chưa đọc toàn văn)*. Hai đợt tìm kiếm không thấy bài nào khác báo cáo phân pha tiền cơn đạt 97–99 %. Các bài phân pha khác trên CHB-MIT đạt 84–86 % khi chia trong cùng bản ghi và 47,9 % ở một bài CNN 3 lớp; chưa thấy bài nào phân pha mà dùng giao thức tách thời gian hoặc tách bệnh nhân.
+- **Khi đánh giá sạch, mặt bằng của lĩnh vực thấp hơn nhiều so với con số trong các bài chia theo cửa sổ.** Thuật toán tốt nhất của cuộc thi SzCORE 2025 chỉ đạt F1 32 % trên 4.360 giờ EEG liên tục, và các đội đều tự báo điểm cao hơn mức đo được trên tập test độc lập. Khoảng cách giữa điểm DTDGC báo cáo và điểm nhóm đo được thuộc cùng một hiện tượng.
+- **EEGNet trong bảng của CBraMod không mâu thuẫn với kết quả của nhóm.** Balanced accuracy 0,566 của EEGNet ở đó đo trên giao thức của BIOT: chỉ 2 bệnh nhân test, khoảng 1,5 % cửa sổ dương tính, ngưỡng mặc định. AUROC của EEGNet vẫn đạt 0,805, cách CBraMod 8 điểm. Johny và Sankoorikal (2026) chỉ ra giao thức này gán nhãn sai phần lớn cửa sổ trong cơn và nhân bản cửa sổ dương tính trong test. Vì vậy thứ hạng giữa các model trên giao thức đó chưa đủ để kết luận model nhỏ yếu hơn.
+- **Hướng kiểm toán của nhóm có tiền lệ gần đây:** Brookshire 2024, Ali 2024, Johny và Sankoorikal 2026, cùng báo cáo SzCORE 2025. Điểm riêng của nhóm là đo trực tiếp phần điểm do cửa sổ sát nhau tạo ra (phép thử loại cửa sổ gần có đối chứng) và mổ xẻ kiến trúc của một paper cụ thể.
 - **Kết quả của nhóm khớp hướng với Del Pup 2025:** model lớn tổng quát hóa kém hơn khi tách bệnh nhân. Nhưng mục 5.2 cho thấy dưới rò rỉ, model nhỏ cũng đạt điểm rất cao. Vì vậy không nên phát biểu "model lớn thắng khi rò rỉ" như một quy luật chung.
 
 ## 7. Đánh giá tổng quan
@@ -471,7 +481,7 @@ Câu chủ đề gợi ý cho bài RAIDS, cần xác nhận lại trên nhiều 
 - Thí nghiệm ở mục 5.1–5.3 chỉ dùng 1 ca (chb01). EEGNet lr 1e-4 có 3 seed, DTDGC 5 lớp có 3 seed, còn EEGNet lr 0,01 và 1-NN chỉ có seed 7. Kết luận 1–3 cần mở rộng ra nhiều ca (đề xuất 1).
 - Bản cài là của nhóm. Mục 3 đã tách lỗi của thiết kế paper với lỗi của bản cài, nhưng chưa có ablation để đo ảnh hưởng của từng lỗi.
 - Các mục Experiment setup và Results của paper được đọc trực tiếp. Các công thức (Eq. 1–20) được đọc qua một công cụ tóm tắt; Eq. 11–12 bị lỗi định dạng trong bản nguồn.
-- Một số công trình ở mục 6 là preprint hoặc chỉ đọc qua đoạn trích, và đã được đánh dấu.
+- Một số công trình ở mục 6 là preprint hoặc chỉ đọc qua đoạn trích, và đã được đánh dấu. Trang IEEE và ScienceDirect chặn truy cập tự động, nên số liệu của CLEP và MS-SSA-HGCN chưa được đối chiếu với toàn văn.
 
 ## Nguồn
 
@@ -482,7 +492,15 @@ Câu chủ đề gợi ý cho bài RAIDS, cần xác nhận lại trên nhiều 
 - Brookshire và cộng sự (2024). *Front. Neurosci.* https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11099244/
 - Del Pup và cộng sự (2025). arXiv 2505.13021 (preprint).
 - CG-MambaNet (2026). arXiv 2606.08226 (preprint).
+- Dan, Shahbazinia, Kechris, Atienza (2025, bản v2 2026). Quantifying the Generalization Gap in Seizure Detection: A Large-Scale Empirical Benchmark via the SzCORE Challenge. arXiv 2505.18191 (preprint).
+- Wang và cộng sự (2025). CBraMod: A Criss-Cross Brain Foundation Model for EEG Decoding. ICLR 2025. arXiv 2412.07236 (Bảng 8 đọc ngày 18/12/2026).
+- Johny, Sankoorikal (2026). Large Reported CHB-MIT Adaptation Gains Disappear with Pretrained Encoders and Matched Probes. arXiv 2611.26929 (preprint).
+- CNN-based classification of epileptic states for seizure prediction using combined temporal and spectral features (2022). *Biomed. Signal Process. Control*. https://www.sciencedirect.com/science/article/abs/pii/S1746809422009739
+- Seizure stage detection of epileptic seizure. *IJECE*. https://ijece.iaescore.com/index.php/IJECE/article/viewFile/33645/17299
+- *Front. Neuroinform.* (2018). https://doi.org/10.3389/fninf.2018.00095
+- CLEP: Contrastive Learning for Epileptic Seizure Prediction Using a Spatio-Temporal-Spectral Network. IEEE. https://ieeexplore.ieee.org/document/10272683/
+- MS-SSA-HGCN (2026). *Knowledge-Based Systems*. https://www.sciencedirect.com/science/article/abs/pii/S0950705126001723
 - Maiwald và cộng sự (2004). *Physica D* 194:357.
 - Zhang và cộng sự (2017). Understanding deep learning requires rethinking generalization. ICLR.
 - Kết quả và script các thí nghiệm mới (EEGNet, 1-NN, học thuộc nhãn, DTDGC chạy lại): `results/07_leakage_probes_chb01/runs`, `results/07_leakage_probes_chb01/scripts`.
-- Code và kết quả của nhóm: `src/models.py`, `src/spectral_graph.py`, `src/author_run.py`, `src/clean_benchmark.py`, `results/01_reproduction`, `results/05_ablation_chb_s7`, `results/06_seeds_eegnet_vs_dtdgc`, `docs/bao-cao-tong-hop.md`, `docs/author-reply.md`, `docs/benchmark-plan.md`.
+- Code và kết quả của nhóm: `src/models.py`, `src/spectral_graph.py`, `src/author_run.py`, `src/clean_benchmark.py`, [mục lục kết quả](../results/README.md), [tài liệu nghiên cứu](README.md).
