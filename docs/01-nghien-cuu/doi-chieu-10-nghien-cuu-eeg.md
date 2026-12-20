@@ -1,6 +1,6 @@
 # Phát hiện cơn trên EEG: đối chiếu 10 nghiên cứu với DTDGC-SSFFN
 
-19/12/2026 · [Mục lục](../README.md) · [Kết quả CP của nhóm](../workspace-spec-memory.md)
+20/12/2026 · [Mục lục](../README.md) · [Kết quả CP của nhóm](../workspace-spec-memory.md) · [Đối chiếu cách tách người, lấy mẫu cơn và học kênh](danh-gia-cp-va-hoc-kenh-eeg.md)
 
 **Lian và Wen là đối chứng gần nhất về câu hỏi lâm sàng.** Họ kiểm tra bệnh nhân mới trên CHB-MIT liên tục và báo cả số cơn phát hiện được, số báo giả và độ trễ. **Ma là đối chứng kiến trúc.** Còn để kiểm tra lợi ích của ngữ cảnh, thí nghiệm tách quá khứ và tương lai của LookAroundNet hữu ích nhất.
 
@@ -24,7 +24,7 @@ Giữ riêng người test (LOSO hoặc LOPO) giải quyết vấn đề nhận 
 [International Journal of Neural Systems](https://doi.org/10.1142/S0129065727500390), §3.1.1, §3.3, §4.2.7–8, Bảng 8 · [Dữ liệu theo ca mà bài dẫn](https://doi.org/10.5281/zenodo.23072920).
 
 - **Mô hình:** 22 kênh, 256 Hz, đoạn 2 giây không chồng. Conv1D chia sẻ giữa các kênh, kernel 3, 64 bộ lọc. Chiếu về 128 đặc trưng, qua ba khối Mamba rồi gộp trung bình và phân loại. Công suất tương đối các dải EEG điều khiển bước thời gian của Mamba. Trong V1, các thang thời gian cố định và mô hình học cách kết hợp chúng.
-- **Chia tập:** 22 fold theo người, ghép `chb01` với `chb21`, bỏ `chb24`. Thí nghiệm đoạn chọn 288 đoạn ictal và 1.440 đoạn nền cách cơn ít nhất 30 phút. Bản ba lớp thêm 720 đoạn TUAB. Bản nhị phân CHB-MIT báo accuracy 99,62% ở §4.2.8. Đây là kết quả trên đoạn chọn lọc.
+- **Chia tập:** 22 fold theo người, ghép `chb01` với `chb21`, bỏ `chb24`. Bộ ba lớp có 288 đoạn ictal, 1.440 đoạn nền cách cơn ít nhất 30 phút và 720 đoạn TUAB. Bản nhị phân chỉ dùng CHB-MIT, báo accuracy 99,62% ở §4.2.8. Đây là kết quả trên đoạn chọn lọc. Chưa xác nhận số đoạn từng lớp trong bản nhị phân.
 - **Liên tục:** 633 EDF có đủ montage, 930,6 giờ, 165 cơn. Dùng mô hình giữ riêng người tương ứng. Chọn quy tắc báo động trên validation nguồn: ít nhất 4 trong 6 cửa sổ dương, gộp khoảng cách dưới 30 giây. Chỉ cần giao cơn, không nới biên. Phát hiện **149/165 cơn (90,3%)**, 2,4 báo giả/24 giờ, trễ trung vị 12,3 giây. Độ nhạy cửa sổ liên tục là 85,3%.
 - **So với nhóm:** nhóm dùng 18 kênh, có `chb24`, chấm sau cơn đầu với dung sai ±30 giây và tính báo giả theo giờ nền. 2,4/24 giờ tương đương 0,10 mỗi giờ ghi theo đơn vị của bài. Khác mẫu số và luật chấm nên không lấy tỷ số với FA/h của nhóm. Khoảng cách hiệu năng công bố vẫn lớn, đáng kiểm tra bằng cùng luật báo động và validation nguồn.
 

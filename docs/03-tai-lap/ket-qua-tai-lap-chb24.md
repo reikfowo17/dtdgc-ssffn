@@ -15,9 +15,9 @@ Báo cáo này gộp ba nguồn: báo cáo tiến độ của nhóm (08/12/2026)
 | Bước | Nội dung | Nguồn |
 |---|---|---|
 | A | Tái lập ban đầu trên 24 ca, chia chặt theo cơn, lấy cơn đầu làm train, test cân bằng theo 5 loại | Báo cáo nhóm, Bảng 1–2 |
-| B | Kiểm tra rò rỉ trên `chb01`: chia ngẫu nhiên, giới hạn 400 mẫu/loại, cắt chồng 50 % trước khi chia 80/20 | Báo cáo nhóm, trang 4; `results/01_reproduction/b_chb01_leakage_checks/` |
+| B | Kiểm tra rò rỉ trên `chb01`: chia ngẫu nhiên, giới hạn 400 mẫu/loại, cắt chồng 50 % trước khi chia 80/20 | Báo cáo nhóm, trang 4; `results/01_paper_reproduction/b_chb01_leakage_checks/` |
 | C | Gửi câu hỏi cho tác giả; Rui Ma trả lời 5 điểm | [Phản hồi](../author-reply.md) |
-| D | Tái lập lại 24 ca theo email, chạy trên Kaggle 2×T4 với 2 learning rate | `src/author_run.py`, `results/01_reproduction/d_author_protocol_24cases/` |
+| D | Tái lập lại 24 ca theo email, chạy trên Kaggle 2×T4 với 2 learning rate | `src/author_run.py`, `results/01_paper_reproduction/d_author_protocol_24cases/` |
 
 ## 2. Kết quả trung bình 24 ca (%, mean ± std giữa các ca)
 
@@ -146,4 +146,4 @@ python -m src.author_run --case-dir data/chb01 --task 5 --lr 0.0001 --output out
 python -m src.author_table --data-dir data --out results/x -- --lr 0.0001
 ```
 
-Kernel Kaggle (private): `heon29/dtdgc-ssffn-author-protocol-lr001` và `heon29/dtdgc-ssffn-author-protocol-lr1e4`. Kết quả từng ca: `results/01_reproduction/d_author_protocol_24cases/lr0.01/`, `lr1e-4/`. Thí nghiệm cách chia: `python -m src.author_table ... -- --lr 0.0001 --split pool-all-overlap` (hoặc `pool-train-augment`, `pool-all-augment`); kết quả ở `results/01_reproduction/e_split_leakage_chb01-08/results/<split>/all/`.
+Kernel Kaggle (private): `heon29/dtdgc-ssffn-author-protocol-lr001` và `heon29/dtdgc-ssffn-author-protocol-lr1e4`. Kết quả từng ca: `results/01_paper_reproduction/d_author_protocol_24cases/lr0.01/`, `lr1e-4/`. Thí nghiệm cách chia: `python -m src.author_table ... -- --lr 0.0001 --split pool-all-overlap` (hoặc `pool-train-augment`, `pool-all-augment`); kết quả ở `results/01_paper_reproduction/e_split_leakage_chb01-08/results/<split>/all/`.

@@ -31,8 +31,8 @@ Hiện chỉ có xác suất của phần test, nên tham số (k, m, θ) **khô
 ## Chạy
 
 ```
-python -m src.fa_calibration --probs results/03_clean_benchmark_dtdgc/chb24_s7 --out results/03_clean_benchmark_dtdgc/chb24_s7/calibration
-python -m src.fa_calibration --probs results/03_clean_benchmark_dtdgc/helsinki79_s7 --out results/03_clean_benchmark_dtdgc/helsinki79_s7/calibration
+python -m src.fa_calibration --probs results/03_baseline_full/chb24_s7 --out results/03_baseline_full/chb24_s7/calibration
+python -m src.fa_calibration --probs results/03_baseline_full/helsinki79_s7 --out results/03_baseline_full/helsinki79_s7/calibration
 ```
 
 ## Kết quả trên baseline (15/12/2026, bản đã sửa)
@@ -51,10 +51,10 @@ python -m src.fa_calibration --probs results/03_clean_benchmark_dtdgc/helsinki79
 | FT180 | 91,0 / 8,93 | 51,5 / 1,18 | 60,5 / 2,76 | 22,3 / 37,5 |
 | FT300 | 87,9 / 9,56 | **55,2 / 1,13** | **65,5 / 2,44** | 28,6 / 40,5 |
 
-Helsinki: CP 22,2 % / 1,02 FA/h; PS 30,1 % / 1,44 và 45,2 % / 2,01; FT300 24,2 % / 1,14. Bảng đầy đủ: `results/03_clean_benchmark_dtdgc/{chb24_s7,helsinki79_s7}/calibration/calibration.md`.
+Helsinki: CP 22,2 % / 1,02 FA/h; PS 30,1 % / 1,44 và 45,2 % / 2,01; FT300 24,2 % / 1,14. Bảng đầy đủ: `results/03_baseline_full/{chb24_s7,helsinki79_s7}/calibration/calibration.md`.
 
 ### Đánh giá cách hiệu chỉnh
-- **Phạm vi:** bảng ngày 15/12 dùng xác suất đã lưu. Các lượt lưu logit về sau dùng lưới `TAILS` trong mã nguồn. Xem [so sánh seed 7](../results/05_ablation_chb_s7/comparison.md) khi đối chiếu V1 đủ 24 ca.
+- **Phạm vi:** bảng ngày 15/12 dùng xác suất đã lưu. Các lượt lưu logit về sau dùng lưới `TAILS` trong mã nguồn. Xem [so sánh seed 7](../results/04_chb_benchmark/reports/ablation_s7.md) khi đối chiếu V1 đủ 24 ca.
 - **Mục tiêu tối ưu là tổng gộp**, nên bị chi phối bởi các bản ghi dài (chb04, chb12...). Vì vậy có lúc không giữ được ngân sách: FT60 1,60 FA/h, FT180 2,76 FA/h. Nên báo cáo cả median theo bệnh nhân.
 - **Event-F1** là bản cài lại theo mô tả của SzCORE (dung sai 30 s trước / 60 s sau, gộp < 90 s, cắt > 300 s), chưa đối chiếu với thư viện `timescoring`. Bảng có cả bản gộp và bản trung bình theo bệnh nhân, vì chưa xác minh SzCORE dùng cách nào.
 - **Giới hạn lớn nhất: xác suất bị bão hòa.** Xác suất được lưu dạng float32 sau softmax, và có nhiều giây đúng bằng 1,0: 3,0 % số giây nền của PS CHB (khoảng 20 giờ) và 4,6 % của PS Helsinki. Không ngưỡng nào phân biệt được các giây này, nên ở Helsinki PS 38/39 ca vẫn chạm biên 0,9999999, và thời gian báo động sai vẫn cao (2,6 phút/giờ). **Cần lưu logit thay cho xác suất** trong các lần chạy sau (V1 đủ ca), và nên thử label smoothing hoặc temperature scaling để model bớt quá tự tin.

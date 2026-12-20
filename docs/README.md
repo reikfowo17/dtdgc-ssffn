@@ -5,18 +5,20 @@
 ## 01 · Nghiên cứu và kiến trúc
 
 - [Đối chiếu 10 nghiên cứu EEG](01-nghien-cuu/doi-chieu-10-nghien-cuu-eeg.md): kiến trúc, cách chia, đơn vị chấm và câu hỏi cho bài hội nghị.
-- [Phân tích từng khối DTDGC-SSFFN](phan-tich-kien-truc-dtdgc.md) và [giáo trình kiến trúc (PDF)](giao-trinh-kien-truc-dtdgc-ssffn.pdf).
+- [Đánh giá CP và học kênh EEG](01-nghien-cuu/danh-gia-cp-va-hoc-kenh-eeg.md): SzCORE, chín nghiên cứu, giới hạn cơn nguồn và điều kiện cách ly người đích.
+- [Phân tích từng khối DTDGC-SSFFN](phan-tich-kien-truc-dtdgc.md).
 - [Các câu hỏi phản biện về protocol và V1](01-nghien-cuu/phan-bien-protocol-va-v1.md).
 
 ## 02 · Benchmark liên tục
 
+- [Đối chứng First/Multi](02-benchmark/cp-first-vs-multi.md): giữ cùng số mẫu để đo tác dụng của nhiều cơn nguồn.
 - [Chia tập và kiểm tra kết quả notebook](02-benchmark/chia-du-lieu-va-kiem-tra-output.md): CP, PS, FT, cache và điều kiện ghép ca.
 - [Hiệu chỉnh ngưỡng và tính FA/h](fa-calibration-plan.md): cách đếm cảnh báo, giới hạn độc lập và thiết kế xác nhận.
-- [Tra cứu kết quả](../results/README.md) · [Ablation seed 7](../results/05_ablation_chb_s7/comparison.md) · [EEGNet và DTDGC qua 3 seed](../results/06_seeds_eegnet_vs_dtdgc/report_3seeds.md).
+- [Tra cứu kết quả](../results/README.md) · [Tổng hợp 19/30 lượt](../results/04_chb_benchmark/reports/summary_all_runs.md) · [Ablation seed 7](../results/04_chb_benchmark/reports/ablation_s7.md) · [EEGNet và DTDGC qua 3 seed](../results/04_chb_benchmark/reports/eegnet_vs_dtdgc_3seeds.md).
 
 ## 03 · Tái lập bài gốc
 
-- [Kết quả 24 ca CHB-MIT](03-tai-lap/ket-qua-tai-lap-chb24.md) · [Thử nghiệm rò rỉ trên 8 ca](../results/07_leakage_probes_chb01-08/summary.md).
+- [Kết quả 24 ca CHB-MIT](03-tai-lap/ket-qua-tai-lap-chb24.md) · [Thử nghiệm rò rỉ trên 8 ca](../results/02_leakage_probes/chb01_08/summary.md).
 - [Kiểm kê nhãn CHB-MIT và Helsinki](03-tai-lap/kiem-ke-nhan-chb-va-helsinki.md) · [Thử nghiệm ban đầu trên chb01](03-tai-lap/p1-thu-nghiem-nhi-phan-chb01.md).
 - [Câu hỏi gửi tác giả](03-tai-lap/cau-hoi-gui-tac-gia.md) · [Phản hồi và giả định tái lập](author-reply.md) · [Ma trận nhầm lẫn tác giả gửi](author-confusion-matrix.png).
 

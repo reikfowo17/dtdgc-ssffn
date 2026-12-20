@@ -36,12 +36,10 @@ Mỗi nhận định có nhãn: **đo** (chạy trên dữ liệu thật), **suy
   - Cho journal: thêm biến thể PS dùng nền trước cơn đầu tiên.
 - Không cần dừng các lần chạy đang chạy, vì mọi cấu hình dùng cùng cách chia.
 
-**M2. CP bị thiếu dữ liệu.** (suy luận)
-- CP chỉ thấy 1 cơn và tối đa 128 giây mỗi lớp từ mỗi bệnh nhân nguồn, khoảng 5,9 nghìn clip tổng cộng.
-- LOPO chuẩn thường dùng mọi cơn của các bệnh nhân khác. Phản biện sẽ nói baseline CP bị làm yếu đi.
-- Cách xử lý:
-  - Cho RAIDS: gọi tên đúng là "CP cùng vùng train" và giải thích lý do. Mọi model chỉ học từ phần dữ liệu trước mốc thời gian, nên không model nào được học trên vùng test của bất kỳ ai.
-  - Cho journal: thêm biến thể CP dùng mọi cơn.
+**M2. Giới hạn nguồn có làm giảm hiệu năng CP?** (giả thuyết)
+- First giới hạn một cơn và tối đa 128 mốc mỗi lớp trên mỗi **mã ca** nguồn. Với 22 hoặc 23 mã ca nguồn, trần hai lớp là 5.632 hoặc 5.888 mốc. Số thực thấp hơn vì cơn ngắn. Các cửa sổ ngữ cảnh 5 giây có thể chồng nhau.
+- [LOPO tách theo người](danh-gia-cp-va-hoc-kenh-eeg.md). Có thể dùng nhiều cơn nguồn. Tên cách chia không cho biết số cơn thực sự được lấy mẫu.
+- Giữ First làm benchmark chính để so CP, PS và FT trên cùng vùng test sau cơn đầu. [Đối chứng Multi](../02-benchmark/cp-first-vs-multi.md) thay đổi số cơn nguồn trước khi tăng số mẫu. Chưa có kết quả Multi trên toàn bộ 23 người.
 
 **M3. So sánh trên các tập ca khác nhau.** (đo)
 - Các model chạy trên số ca khác nhau:

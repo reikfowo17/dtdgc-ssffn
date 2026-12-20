@@ -219,7 +219,7 @@ Mỗi khối gồm bốn phần: paper nói gì, nhóm cài thế nào, ý tư�
 
 **Vấn đề:**
 - **(bản cài)** Không có global pooling, nên trọng số phân loại gắn với từng ô của bản đồ 56 × 64 *[đo code]*.
-- **(cả hai)** Không có tập validation, không dừng sớm. Với lr 1e-4 trên chb01, loss train cuối cùng chỉ còn 1e-6 đến 8e-3 ở cả 3 bài toán, tức model khớp gần như hoàn toàn 2.000 mẫu train *[đo, results/01_reproduction/d_author_protocol_24cases/lr1e-4/chb01_*class.json]*.
+- **(cả hai)** Không có tập validation, không dừng sớm. Với lr 1e-4 trên chb01, loss train cuối cùng chỉ còn 1e-6 đến 8e-3 ở cả 3 bài toán, tức model khớp gần như hoàn toàn 2.000 mẫu train *[đo, results/01_paper_reproduction/d_author_protocol_24cases/lr1e-4/chb01_*class.json]*.
 - Trong benchmark liên tục, xác suất lưu ở dạng float32 của DTDGC bằng đúng 1,0 ở 3 % số giây nền của PS CHB. Xem [đánh giá bão hòa xác suất](fa-calibration-plan.md).
 
 ## 4. Protocol, ablation và baseline của paper
@@ -228,7 +228,7 @@ Mỗi khối gồm bốn phần: paper nói gì, nhóm cài thế nào, ý tư�
 
 Paper viết rằng dữ liệu test không xuất hiện trong tập train, và cửa sổ chồng 50 % chỉ dùng để bổ sung tập train *[paper]*. Paper không nói cách rút cửa sổ test. Qua [email](author-reply.md), tác giả cho biết thêm: các cơn cách nhau dưới 1 giờ gộp thành một đợt, và tập test 500 giây (trong đó 400 giây không cơn) lấy từ `chb01_15`, `chb01_21`, `chb01_26`. Con số 100 cửa sổ mỗi loại ở bài toán 3 và 5 lớp là [giả định của nhóm](03-tai-lap/ket-qua-tai-lap-chb24.md). Bước lệch 0,5 giây là lựa chọn của nhóm cho cụm "cửa sổ chồng" trong email.
 
-Với các giả định này, nhóm đạt 91,9 / 63,9 / 36,5 % trên 24 ca. Trong [thử nghiệm riêng trên chb01–08](../results/07_leakage_probes_chb01-08/summary.md), sinh cửa sổ chồng trước rồi chia ngẫu nhiên cho khoảng 98–99 % ở 2 lớp và 75,6 % ở 5 lớp với DTDGC. Thử nghiệm cho thấy độ nhạy của kết quả với cách chia, chưa giải thích được nguồn gốc chênh lệch với bài báo.
+Với các giả định này, nhóm đạt 91,9 / 63,9 / 36,5 % trên 24 ca. Trong [thử nghiệm riêng trên chb01–08](../results/02_leakage_probes/chb01_08/summary.md), sinh cửa sổ chồng trước rồi chia ngẫu nhiên cho khoảng 98–99 % ở 2 lớp và 75,6 % ở 5 lớp với DTDGC. Thử nghiệm cho thấy độ nhạy của kết quả với cách chia, chưa giải thích được nguồn gốc chênh lệch với bài báo.
 
 ### 4.2 Ablation của paper (Bảng 3, CHB-MIT, accuracy %)
 
@@ -288,7 +288,7 @@ Accuracy (%) 2 / 3 / 5 lớp. Chia theo email là trung bình 20 lần rút; cá
 - **1-NN tín hiệu thô thì thấp,** vì cửa sổ lệch 0,5 giây không trùng mẫu theo vị trí, nên khoảng cách Euclid trên tín hiệu thô không nhỏ. Rò rỉ ở đây không phải là bản sao gần giống hệt mà là sự giống nhau về phổ giữa các cửa sổ gần nhau trong cùng đoạn ghi *[suy luận; phép thử dưới đây kiểm tra trực tiếp]*. Riêng pool-train-augment, 1-NN tín hiệu thô đạt 97 % độ nhạy lớp cơn ở bài toán 5 lớp, vì cửa sổ cơn trong test có thể là bản sao có nhiễu của cửa sổ train *[suy luận]*.
 - **Kể cả khi chia theo email,** 1-NN năng lượng dải tần (42,9 %) vẫn cao hơn DTDGC (38,3 %) và EEGNet (35,8 %) ở 5 lớp. Trên ca này, model sâu chưa vượt được một phương pháp thống kê đơn giản ở bài toán 5 lớp *[đo, 1 ca]*. Lý do có thể là cửa sổ 1 giây chứa quá ít thông tin tiền cơn (mục 3.1) *[suy luận]*.
 
-**Phép thử loại cửa sổ gần.** Câu hỏi: điểm cao dưới `pool-all-*` có đến từ việc cửa sổ test nằm sát cửa sổ train về thời gian không? Với mỗi cửa sổ test, nhóm cấm 1-NN năng lượng dải tần dùng mọi cửa sổ train **trong cùng file** cách nó không quá Δ giây. Để tách ảnh hưởng của "bớt dữ liệu train", nhóm chạy thêm một đối chứng: bỏ **cùng số** cửa sổ train, chọn ngẫu nhiên **trong cùng lớp** với cửa sổ test (trung bình 5 lần). Đối chứng phải cùng lớp, vì các cửa sổ bị cấm theo thời gian hầu hết thuộc lớp của chính cửa sổ test. Ca chb01, seed 7, 1 lần rút test *[đo, CPU; `results/07_leakage_probes_chb01/runs/knn_gap.json`, `knn_gap_classmatched.json`]*.
+**Phép thử loại cửa sổ gần.** Câu hỏi: điểm cao dưới `pool-all-*` có đến từ việc cửa sổ test nằm sát cửa sổ train về thời gian không? Với mỗi cửa sổ test, nhóm cấm 1-NN năng lượng dải tần dùng mọi cửa sổ train **trong cùng file** cách nó không quá Δ giây. Để tách ảnh hưởng của "bớt dữ liệu train", nhóm chạy thêm một đối chứng: bỏ **cùng số** cửa sổ train, chọn ngẫu nhiên **trong cùng lớp** với cửa sổ test (trung bình 5 lần). Đối chứng phải cùng lớp, vì các cửa sổ bị cấm theo thời gian hầu hết thuộc lớp của chính cửa sổ test. Ca chb01, seed 7, 1 lần rút test *[đo, CPU; `results/02_leakage_probes/chb01/runs/knn_gap.json`, `knn_gap_classmatched.json`]*.
 
 Accuracy 5 lớp (%):
 
@@ -313,7 +313,7 @@ Accuracy 5 lớp (%):
 
 ### 5.2 Thí nghiệm: EEGNet qua cùng runner
 
-**Thiết lập:** `src/author_run.py`, ca chb01, file kết quả trong `results/07_leakage_probes_chb01/runs`, 200 epoch, batch 32, nhiễu 0,1, test 500 giây (100 cửa sổ cho mỗi trong 5 nhóm gốc, gộp lại theo bài toán). EEGNet-8,2 chuẩn (1.650 tham số ở 2 lớp) chạy trên RTX 3050 của nhóm. Số DTDGC lấy từ các lần chạy trước trên Kaggle (Tesla T4), cùng runner và cùng thiết lập *[đo]*.
+**Thiết lập:** `src/author_run.py`, ca chb01, file kết quả trong `results/02_leakage_probes/chb01/runs`, 200 epoch, batch 32, nhiễu 0,1, test 500 giây (100 cửa sổ cho mỗi trong 5 nhóm gốc, gộp lại theo bài toán). EEGNet-8,2 chuẩn (1.650 tham số ở 2 lớp) chạy trên RTX 3050 của nhóm. Số DTDGC lấy từ các lần chạy trước trên Kaggle (Tesla T4), cùng runner và cùng thiết lập *[đo]*.
 
 **Hai giới hạn của phép so sánh:**
 - Với chia theo email, accuracy là trung bình 20 lần rút test. Với `pool-*`, chỉ có 1 lần rút (`src/author_run.py:194`). Với 500 cửa sổ, sai số chuẩn của accuracy khoảng 1,5–2 điểm, và lớn hơn vì các cửa sổ không độc lập. Chênh lệch dưới khoảng 3 điểm nên coi là nhiễu. Ở 5 lớp, dao động giữa các seed còn lớn hơn (tới 8 điểm), nên ngưỡng nhiễu thực tế ở đó cao hơn. Mọi giá trị ± trong tài liệu là độ lệch chuẩn tổng thể (chia cho n).
@@ -327,7 +327,7 @@ Accuracy (%) 2 / 3 / 5 lớp, lr 1e-4, seed 7:
 | pool-train-augment | 99,6 / 87,0 / 71,8 | 99,8 / 89,6 / 71,4 |
 | pool-all-overlap | 96,8 / 97,2 / 88,6 | 98,4 / 98,6 / 82,4 |
 
-Nguồn DTDGC: `results/01_reproduction/d_author_protocol_24cases/lr1e-4/chb01_*class.json` và `results/01_reproduction/e_split_leakage_chb01-08/results/<cách chia>/all/chb01_*class.json`.
+Nguồn DTDGC: `results/01_paper_reproduction/d_author_protocol_24cases/lr1e-4/chb01_*class.json` và `results/01_paper_reproduction/e_split_leakage_chb01-08/results/<cách chia>/all/chb01_*class.json`.
 
 EEGNet với 3 seed (7, 11, 13), cùng thiết lập. Seed đổi cả cách rút mẫu train lẫn cách chia ngẫu nhiên. Giá trị là trung bình ± độ lệch chuẩn, trong ngoặc là từng seed *[đo]*:
 
@@ -384,7 +384,7 @@ Cùng seed 7, máy nhóm cho 87,0 %, Kaggle cho 88,6 %. Chênh 1,6 điểm, nh�
 
 ### 5.4 Benchmark sạch: đánh giá liên tục
 
-Benchmark quét EEG liên tục và giữ các cơn sau để test. Ngưỡng và độ làm mượt được chọn theo kiểu bỏ ra một bệnh nhân. Độ nhạy đo ở 1 và 2 FA/h *[đo, results/06_seeds_eegnet_vs_dtdgc/report_3seeds.md]*:
+Benchmark quét EEG liên tục và giữ các cơn sau để test. Ngưỡng và độ làm mượt được chọn theo kiểu bỏ ra một bệnh nhân. Độ nhạy đo ở 1 và 2 FA/h *[đo, results/04_chb_benchmark/reports/eegnet_vs_dtdgc_3seeds.md]*:
 
 | Kịch bản (số bệnh nhân) | DTDGC → EEGNet, 1 FA/h | DTDGC → EEGNet, 2 FA/h |
 |---|---|---|
@@ -394,7 +394,7 @@ Benchmark quét EEG liên tục và giữ các cơn sau để test. Ngưỡng v�
 
 p là kiểm định Wilcoxon cặp trên độ nhạy từng bệnh nhân. CI là bootstrap theo bệnh nhân. Báo cáo không hiệu chỉnh cho 10 phép so sánh (5 kịch bản × 2 mức FA/h). Kết quả PS đã được ghi thành giả thuyết trước khi chạy hai seed mới, và trên hai seed mới riêng, p = 0,008 và 0,033, vẫn qua hiệu chỉnh Holm cho 2 phép thử. Xem [nhật ký ablation](99-luu-tru/nhat-ky-benchmark-76-con-va-ablation.md).
 
-AUC theo cửa sổ (trung bình 24 bệnh nhân, từng seed) thấp hơn ở DTDGC: PS 0,876–0,888 so với 0,906–0,924, CP 0,786–0,804 so với 0,838–0,845 *[đo từ các file kết quả từng bệnh nhân trong `results/05_ablation_chb_s7` và `results/06_seeds_eegnet_vs_dtdgc`]*.
+AUC theo cửa sổ (trung bình 24 bệnh nhân, từng seed) thấp hơn ở DTDGC: PS 0,876–0,888 so với 0,906–0,924, CP 0,786–0,804 so với 0,838–0,845 *[đo từ các file kết quả từng bệnh nhân trong `results/04_chb_benchmark`]*.
 
 Hai model dùng cùng công thức train (Adam, batch 32, cùng số epoch, không dừng sớm). EEGNet không được tinh chỉnh riêng. Với DTDGC, FT300 (59,4 %) vượt xa PS (41,8 %). Với EEGNet, PS ≈ FT300 (57,9 so với 56,6 %).
 
@@ -502,5 +502,5 @@ Câu chủ đề gợi ý cho bài RAIDS, cần xác nhận lại trên nhiều 
 - MS-SSA-HGCN (2026). *Knowledge-Based Systems*. https://www.sciencedirect.com/science/article/abs/pii/S0950705126001723
 - Maiwald và cộng sự (2004). *Physica D* 194:357.
 - Zhang và cộng sự (2017). Understanding deep learning requires rethinking generalization. ICLR.
-- Kết quả và script các thí nghiệm mới (EEGNet, 1-NN, học thuộc nhãn, DTDGC chạy lại): `results/07_leakage_probes_chb01/runs`, `results/07_leakage_probes_chb01/scripts`.
+- Kết quả và script các thí nghiệm mới (EEGNet, 1-NN, học thuộc nhãn, DTDGC chạy lại): `results/02_leakage_probes/chb01/runs`, `results/02_leakage_probes/chb01/scripts`.
 - Code và kết quả của nhóm: `src/models.py`, `src/spectral_graph.py`, `src/author_run.py`, `src/clean_benchmark.py`, [mục lục kết quả](../results/README.md), [tài liệu nghiên cứu](README.md).

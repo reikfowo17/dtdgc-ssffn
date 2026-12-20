@@ -4,6 +4,8 @@
 
 ## Chọn dữ liệu theo bệnh nhân và theo thời gian
 
+Áp dụng [quy tắc cách ly người đích](../01-nghien-cuu/danh-gia-cp-va-hoc-kenh-eeg.md) từ lúc lập danh sách nguồn đến khi chọn ngưỡng cho thí nghiệm xác nhận. [First/Multi](cp-first-vs-multi.md) thay đổi cách chọn cơn nguồn. Lưu cache và output riêng theo protocol, seed và ngữ cảnh, kèm danh sách mốc thực lấy theo người, EDF, cơn và lớp.
+
 - **CHB-MIT:** 24 mã ca, 23 người. Loại cả `chb01` và `chb21` khỏi nguồn khi một trong hai là đích. Mỗi ca nguồn chỉ cung cấp phần từ đầu file EDF chứa cơn đầu đến hết cơn đó. Ở đích, cả ba chế độ chấm trên phần còn lại của file này và các EDF tiếp theo theo manifest. Các file trước đó và cơn đầu không nằm trong test. Mốc bắt đầu test cần nhãn cơn đầu. Xem [lưu ý nhãn chb24](../03-tai-lap/kiem-ke-nhan-chb-va-helsinki.md).
 - **Helsinki:** chỉ chấm giây đủ ba nhãn, ít nhất hai phiếu dương là cơn. Nếu có thể lấy đoạn đầu gồm nền và cơn mà vẫn còn cơn phía sau, dùng phần sau cho cả ba chế độ. Nếu không, chỉ chấm CP trên toàn bộ phần có nhãn, kể cả trẻ không có cơn. `protocol()` xác định riêng đoạn dùng khi trẻ này làm nguồn cho fold khác.
 - **CP (cross-patient):** `sampled` chọn tối đa 128 mốc mỗi lớp trên mỗi **mã ca** nguồn, không hoàn lại. Không bảo đảm cân bằng hai lớp hay đồng đều theo người. `chb01` và `chb21` đều có thể làm nguồn cho bệnh nhân thứ ba. Mô hình và bộ chuẩn hóa của fold đích chỉ học trên nguồn. Xem riêng [giới hạn khi chọn ngưỡng](../fa-calibration-plan.md).
