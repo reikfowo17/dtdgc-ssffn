@@ -11,7 +11,7 @@ from torch.utils.data import DataLoader, TensorDataset
 
 from .runtime import environment, resolve_device, seed_everything
 from .data import FS, read_edf
-from .models import DTDGCSSFFN, EEGNet
+from .models import BASELINES, DTDGCSSFFN
 from .paper_protocol import (CATEGORIES, TASK_MAPS, exclude_training, label_case, overlap_80_20_split,
                        overlap_split, parse_timeline, sample_training, split_case)
 
@@ -80,8 +80,10 @@ def load_training(case_dir, labels, starts, normalizer, fetch_missing=False):
 
 def train(clips, targets, args, device, num_classes, on_epoch=None, model=None):
     seed_everything(args.seed)
-    if model is None and getattr(args, "arch", "dtdgc") == "eegnet":
-        model = EEGNet(num_classes=num_classes)
+    if model is None and getattr(args, "arch", "dtdgc") in BASELINES:
+        options = ({"context_s": getattr(args, "context_s", 1), "context": getattr(args, "context", None)}
+                   if args.arch == "eegnet" else {})
+        model = BASELINES[args.arch](num_classes=num_classes, **options)
     elif model is None:
         model = DTDGCSSFFN(args.width, args.features, num_classes, cwt=getattr(args, "cwt", "legacy"),
                            temporal=getattr(args, "temporal", "legacy"),

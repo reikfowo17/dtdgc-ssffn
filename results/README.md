@@ -9,6 +9,7 @@
 | So sánh EEGNet và DTDGC qua 3 seed | [04_chb_benchmark/reports/eegnet_vs_dtdgc_3seeds.md](04_chb_benchmark/reports/eegnet_vs_dtdgc_3seeds.md) |
 | Phân tích tổng hợp CP 13 lượt cũ (trước khi gộp 5 lượt từ `tmp/`) | [05_chb_cp_analysis/README.md](05_chb_cp_analysis/README.md) · [Phân tích lỗi](05_chb_cp_analysis/phan-tich-loi.md) · [Đối chiếu kiến trúc](05_chb_cp_analysis/kien-truc.md) |
 | Đối chứng CP First vs Matched Multi (360 run) | [06_chb_cp_matched_multi/cp_matched_multi_report.md](06_chb_cp_matched_multi/cp_matched_multi_report.md) |
+| **Ảnh bảng kiểu LaTeX (`.tex` + `.png` 300 DPI)** | [tables/](tables/) (8 bảng, sinh bằng [scripts/render_latex_tables.py](../scripts/render_latex_tables.py)) |
 | Quy tắc đánh giá | [Chia tập](../docs/02-benchmark/chia-du-lieu-va-kiem-tra-output.md) · [Hiệu chỉnh ngưỡng](../docs/fa-calibration-plan.md) |
 
 ## Cấu trúc thư mục chuẩn
@@ -23,6 +24,7 @@ Khi trích số, ghi cả FA/h thực tế và phạm vi bệnh nhân. Mức 1 v
 | `04_chb_benchmark/` | **Toàn bộ các lượt đủ 24 ca CHB-MIT** theo định dạng phẳng `<mô_hình>_s<seed>/` (`chbXX.json`, `chbXX_probs.npz`, `calibration/`) và thư mục `reports/` | AUROC, Sens @ 1 và 2 FA/h |
 | `05_chb_cp_analysis/` | Báo cáo phân tích CP, lỗi bỏ sót, độ trễ, nhiễu và đối chiếu kiến trúc với Ma et al. (tổng hợp 19/12, 13 lượt) | AP, AUROC, Sens, FA/h, Event-F1 |
 | `06_chb_cp_matched_multi/` | Báo cáo, CSV, hình và `scores/` của thí nghiệm CP First vs Matched Multi (5 mô hình × 3 seed × 24 ca) | AUROC, AP, Sens, Event-F1, kiểm định theo người |
+| `07_causal_logit_norm/` | [Chuẩn hóa CP logit trực tuyến nhân quả](07_causal_logit_norm/report.md) (5 kiến trúc × 3 seed × 5 phương pháp + kiểm chứng chéo [Helsinki](07_causal_logit_norm/helsinki_check.md)) | Sens @ 1/2 FA/h, Macro, Event-F1, kiểm định theo người |
 | `99_archive_and_pilots/` | Lưu trữ dữ liệu cũ, pilot cục bộ/một phần và staging kernel (không trộn với bảng chính) | — |
 
 ## 01_paper_reproduction

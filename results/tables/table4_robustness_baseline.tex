@@ -1,0 +1,46 @@
+\documentclass[border=14pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{texgyretermes}[
+  Extension=.otf,
+  UprightFont=*-regular,
+  BoldFont=*-bold,
+  ItalicFont=*-italic,
+  BoldItalicFont=*-bolditalic
+]
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{colortbl}
+
+\definecolor{navy}{HTML}{1F4E78}
+\definecolor{softblue}{HTML}{EEF4FA}
+\definecolor{rowalt}{HTML}{F7F9FC}
+\definecolor{muted}{HTML}{4A5568}
+\definecolor{dropred}{HTML}{9B1C1C}
+\definecolor{gaingreen}{HTML}{166534}
+
+\newsavebox{\tblbox}
+\renewcommand{\arraystretch}{1.22}
+\setlength{\tabcolsep}{6.5pt}
+
+\begin{document}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Bộ dữ liệu / Kịch bản} & \textbf{Sạch (Clean)} & \textbf{Nhiễu trắng 0\,dB} & \textbf{Nhiễu EMG 0\,dB} & \textbf{Mất 8 kênh} & \textbf{Chuyển động $\times$20} \\
+\midrule
+\rowcolor{softblue}\multicolumn{6}{l}{\textbf{\color{navy}CHB-MIT (24/24 ca)}} \\
+\midrule
+CP ($n=24$) & 69.33 & 66.79 ($-$2.54) & 67.77 ($-$1.56) & 65.14 ($-$4.19) & 64.90 ($-$4.43) \\
+PS ($n=24$) & 79.88 & 74.38 ($-$5.50) & 73.67 ($-$6.21) & \textbf{59.65} ({\color{dropred}$-$20.23}) & 72.32 ($-$7.56) \\
+FT300 ($n=22$) & 80.05 & \textbf{70.84} ({\color{dropred}$-$9.21}) & \textbf{70.82} ({\color{dropred}$-$9.23}) & \textbf{69.60} ({\color{dropred}$-$10.45}) & \textbf{71.51} ({\color{dropred}$-$8.54}) \\
+\midrule
+\rowcolor{softblue}\multicolumn{6}{l}{\textbf{\color{navy}Helsinki (79/79 hồ sơ)}} \\
+\midrule
+CP ($n=79$) & 57.14 & 54.06 ($-$3.08) & 52.11 ($-$5.03) & 55.12 ($-$2.02) & 55.30 ($-$1.84) \\
+PS ($n=39$) & 63.37 & 58.54 ($-$4.82) & 59.96 ($-$3.40) & \textbf{55.32} ({\color{dropred}$-$8.05}) & 58.84 ($-$4.53) \\
+FT300 ($n=26$) & 62.15 & 55.26 ($-$6.89) & \textbf{53.81} ({\color{dropred}$-$8.34}) & 59.16 ($-$2.99) & 59.47 ($-$2.67) \\
+\bottomrule
+\end{tabular}
+\end{document}

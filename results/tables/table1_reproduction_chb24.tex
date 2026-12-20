@@ -1,0 +1,49 @@
+\documentclass[border=14pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{texgyretermes}[
+  Extension=.otf,
+  UprightFont=*-regular,
+  BoldFont=*-bold,
+  ItalicFont=*-italic,
+  BoldItalicFont=*-bolditalic
+]
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{colortbl}
+
+\definecolor{navy}{HTML}{1F4E78}
+\definecolor{softblue}{HTML}{EEF4FA}
+\definecolor{rowalt}{HTML}{F7F9FC}
+\definecolor{muted}{HTML}{4A5568}
+\definecolor{dropred}{HTML}{9B1C1C}
+\definecolor{gaingreen}{HTML}{166534}
+
+\newsavebox{\tblbox}
+\renewcommand{\arraystretch}{1.22}
+\setlength{\tabcolsep}{6.5pt}
+
+\begin{document}
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Bài toán} & \textbf{Nguồn / Giao thức tái lập} & \textbf{Acc (\%)} & \textbf{Pre (\%)} & \textbf{F1 (\%)} & \textbf{AUC (\%)} & \textbf{Sen (\%)} \\
+\midrule
+\rowcolor{softblue} \cellcolor{white} & Bài báo gốc (Ma et al., 2026) & 99.44 $\pm$ 0.43 & 99.07 & 98.24 & 99.91 & 98.46 \\
+\cellcolor{white} & A: Chia chặt theo cơn (nhóm) & 90.55 $\pm$ 5.17 & 90.24 & 83.11 & 92.19 & 80.82 \\
+\cellcolor{white} & D: Theo email ($lr = 0.01$) & 83.78 $\pm$ 16.56 & 78.39 & 74.19 & 77.38 & 77.20 \\
+\rowcolor{rowalt} \cellcolor{white}\multirow{-4}{*}{\textbf{2 lớp}} & D: Theo email ($lr = 10^{-4}$) & \textbf{91.92 $\pm$ 4.33} & 87.55 & 84.92 & 92.32 & 83.83 \\
+\midrule
+\rowcolor{softblue} \cellcolor{white} & Bài báo gốc (Ma et al., 2026) & 98.89 $\pm$ 0.73 & 98.55 & 98.12 & 99.84 & 98.43 \\
+\cellcolor{white} & A: Chia chặt theo cơn (nhóm) & 59.12 $\pm$ 15.98 & 64.00 & 57.39 & 74.55 & 57.93 \\
+\cellcolor{white} & D: Theo email ($lr = 0.01$) & 55.04 $\pm$ 16.47 & 42.41 & 41.82 & 61.22 & 48.53 \\
+\rowcolor{rowalt} \cellcolor{white}\multirow{-4}{*}{\textbf{3 lớp}} & D: Theo email ($lr = 10^{-4}$) & \textbf{63.94 $\pm$ 10.85} & 62.01 & 57.92 & 76.09 & 59.34 \\
+\midrule
+\rowcolor{softblue} \cellcolor{white} & Bài báo gốc (Ma et al., 2026) & 97.87 $\pm$ 0.96 & 97.87 & 97.83 & 99.92 & 97.83 \\
+\cellcolor{white} & A: Chia chặt theo cơn (nhóm) & 35.69 $\pm$ 8.52 & 39.34 & 34.40 & 65.76 & 35.69 \\
+\cellcolor{white} & D: Theo email ($lr = 0.01$) & 28.55 $\pm$ 8.00 & 21.75 & 21.23 & 55.71 & 28.66 \\
+\rowcolor{rowalt} \cellcolor{white}\multirow{-4}{*}{\textbf{5 lớp}} & D: Theo email ($lr = 10^{-4}$) & \textbf{36.50 $\pm$ 5.64} & 38.18 & 34.90 & 67.10 & 36.74 \\
+\bottomrule
+\end{tabular}
+\end{document}

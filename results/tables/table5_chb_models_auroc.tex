@@ -1,0 +1,43 @@
+\documentclass[border=14pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{texgyretermes}[
+  Extension=.otf,
+  UprightFont=*-regular,
+  BoldFont=*-bold,
+  ItalicFont=*-italic,
+  BoldItalicFont=*-bolditalic
+]
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{colortbl}
+
+\definecolor{navy}{HTML}{1F4E78}
+\definecolor{softblue}{HTML}{EEF4FA}
+\definecolor{rowalt}{HTML}{F7F9FC}
+\definecolor{muted}{HTML}{4A5568}
+\definecolor{dropred}{HTML}{9B1C1C}
+\definecolor{gaingreen}{HTML}{166534}
+
+\newsavebox{\tblbox}
+\renewcommand{\arraystretch}{1.22}
+\setlength{\tabcolsep}{6.5pt}
+
+\begin{document}
+\begin{tabular}{l c ccccc l}
+\toprule
+\textbf{Kiến trúc} & \textbf{Seed} & \textbf{PS} & \textbf{CP} & \textbf{FT60} & \textbf{FT180} & \textbf{FT300} & \textbf{$\Delta$ CP vs DTDGC (CI 95\%, $p$)} \\
+\midrule
+\rowcolor{rowalt} DTDGC & 7, 11, 23 & 88.1 (87.6--88.8) & 79.3 (78.6--80.4) & 86.4 (85.1--87.3) & 89.5 (89.0--90.0) & 89.7 (89.2--90.0) & \textit{Mốc đối chiếu} \\
+DTDGC + Channel Conv & 7, 11 & 92.0 (91.9--92.0) & 79.4 (79.0--79.7) & 88.2 (88.1--88.3) & 90.6 (90.5--90.8) & 90.4 (89.7--91.0) & $-$0.2 ($-$3.0, +2.2), $p=1.000$ \\
+DTDGC Mean5 & 7 & 91.3 & 80.3 & 87.6 & 90.7 & 91.0 & +1.5 ($-$1.1, +4.0), $p=0.061$ \\
+V1 Full & 7 & 93.3 & 81.9 & 86.5 & 91.1 & 92.3 & +3.1 (+0.7, +5.6), $p=0.025$ \\
+\rowcolor{softblue} \textbf{V1 + Channel Conv} & 7, 11, 23 & \textbf{93.1 (92.3--94.1)} & 83.8 (83.2--84.1) & \textbf{89.4 (88.5--90.1)} & \textbf{92.2 (91.7--92.5)} & \textbf{92.8 (92.1--93.2)} & +4.3 (+2.7, +6.0), $p<0.001$ \\
+EEGNet & 7, 11, 23 & 91.4 (90.6--92.4) & \textbf{84.2 (83.8--84.5)} & 86.4 (86.0--86.9) & 89.1 (88.9--89.4) & 89.6 (89.3--89.8) & +4.6 (+1.6, +7.4), $p=0.002$ \\
+DeepConvNet & 7, 11, 23 & 93.1 (92.9--93.3) & 81.5 (81.3--81.7) & 87.7 (87.2--88.2) & 91.6 (91.2--91.8) & 92.0 (91.6--92.2) & +1.9 ($-$1.5, +5.2), $p=0.190$ \\
+TCN & 7, 11, 23 & 88.0 (87.6--88.5) & 83.7 (83.4--83.9) & 88.4 (87.8--89.1) & 91.2 (90.9--91.8) & 91.7 (91.3--91.9) & +4.1 (+1.7, +6.4), $p=0.003$ \\
+\bottomrule
+\end{tabular}
+\end{document}

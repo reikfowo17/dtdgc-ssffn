@@ -422,7 +422,8 @@ def main():
     p.add_argument('--features', type=int, default=56)
     p.add_argument('--temporal', choices=('moderntcn', 'multiscale'), default='moderntcn')
     p.add_argument('--context-s', type=int, default=1)
-    p.add_argument('--arch', choices=('dtdgc', 'eegnet'), default='dtdgc', help='eegnet = external baseline')
+    p.add_argument('--arch', choices=('dtdgc', 'eegnet', 'deepconvnet', 'tcn'), default='dtdgc',
+                   help='eegnet, deepconvnet, tcn = external baselines')
     p.add_argument('--stem', choices=('single', 'multiscale'), help='Ablation override (default: from --temporal)')
     p.add_argument('--context', choices=('none', 'causal', 'mean'),
                    help='Ablation override: causal = V1 multi-scale head, mean = plain average of the last '
@@ -433,8 +434,12 @@ def main():
     p.add_argument('--device', default='auto')
     p.add_argument('--smoke', action='store_true')
     args = p.parse_args()
-    if args.arch == 'eegnet' and (args.context_s != 1 or args.stem or args.context or args.readout != 'project'):
-        p.error('eegnet takes single 1 s windows: no --context-s/--stem/--context/--readout')
+    if args.arch != 'dtdgc' and (args.stem or args.readout != 'project'):
+        p.error(f'{args.arch} does not take --stem/--readout')
+    if args.arch in ('deepconvnet', 'tcn') and (args.context_s != 1 or args.context):
+        p.error(f'{args.arch} takes single 1 s windows: no --context-s/--context')
+    if args.arch == 'eegnet' and (args.context_s > 1) != (args.context in ('causal', 'mean')):
+        p.error('eegnet needs --context causal/mean together with --context-s > 1')
     args.cohort = args.cohort or CASES[args.dataset]
     cases = args.cases or args.cohort
     if set(args.cohort) - set(CASES[args.dataset]) or set(cases) - set(args.cohort):
