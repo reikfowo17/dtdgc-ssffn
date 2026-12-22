@@ -78,18 +78,18 @@ class MultiScaleMAGSCN(nn.Module):
 
 
 class CausalMultiScaleContext(nn.Module):
-    def __init__(self, in_channels, num_classes, drop=0.15):
+    def __init__(self, in_channels, num_classes, drop=0.15, norm="layer"):
         super().__init__()
         self.in_channels = in_channels
         self.proj = nn.Sequential(
             nn.Linear(2 * in_channels, in_channels),
-            nn.LayerNorm(in_channels),
+            nn.LayerNorm(in_channels) if norm == "layer" else nn.Identity(),
             nn.GELU(),
         )
         self.conv_1s = nn.Conv1d(in_channels, in_channels, kernel_size=1)
         self.conv_3s = nn.Conv1d(in_channels, in_channels, kernel_size=3, dilation=1)
         self.conv_5s = nn.Conv1d(in_channels, in_channels, kernel_size=3, dilation=2)
-        self.norm = nn.LayerNorm(in_channels)
+        self.norm = nn.LayerNorm(in_channels) if norm == "layer" else nn.Identity()
         self.drop = nn.Dropout(drop)
         self.head = nn.Linear(in_channels, num_classes)
 
@@ -113,8 +113,8 @@ class CausalMultiScaleContext(nn.Module):
 
 
 class MeanContext(CausalMultiScaleContext):
-    def __init__(self, in_channels, num_classes, context_s, drop=0.15):
-        super().__init__(in_channels, num_classes, drop)
+    def __init__(self, in_channels, num_classes, context_s, drop=0.15, norm="layer"):
+        super().__init__(in_channels, num_classes, drop, norm)
         del self.conv_1s, self.conv_3s, self.conv_5s, self.norm
         self.context_s = context_s
 
@@ -264,8 +264,11 @@ class SSFFN(nn.Module):
 
 class DTDGCSSFFN(nn.Module):
     def __init__(self, width=32, features=16, num_classes=2, cwt="legacy", temporal="legacy", context_s=1,
-                 stem=None, context=None, readout="project"):
+                 stem=None, context=None, readout="project", embed="linear", context_norm="layer",
+                 spectrum="linear"):
         super().__init__()
+        if context_norm not in ("layer", "none") or (context_norm == "none" and context_s == 1):
+            raise ValueError("context_norm is 'layer' or 'none', and 'none' needs a context head")
         if width < 1 or features < 2 or features % 2:
             raise ValueError("width must be positive and features must be positive and even")
         if context_s < 1:
@@ -279,16 +282,18 @@ class DTDGCSSFFN(nn.Module):
         channels = len(CHANNELS)
         self.context_s = context_s
         self.temporal_mode = temporal
-        self.stem, self.context, self.readout = stem, context, readout
+        self.stem, self.context, self.readout, self.embed = stem, context, readout, embed
+        self.context_norm, self.spectrum = context_norm, spectrum
         self.channel_gate = nn.Sequential(nn.Linear(channels, channels), nn.GELU(),
                                           nn.Linear(channels, channels), nn.Sigmoid())
         spatial_cls = MultiScaleMAGSCN if stem == "multiscale" else MAGSCN
         self.spatial = spatial_cls(channels, features, width)
-        self.spectral = DTDGCN(256, width, features, cwt, readout=readout)
+        self.spectral = DTDGCN(256, width, features, cwt, readout=readout, embed=embed, spectrum=spectrum)
         self.fusion = SSFFN(features, width, temporal)
         if context != "none":
-            self.context_head = (CausalMultiScaleContext(2 * features, num_classes) if context == "causal"
-                                 else MeanContext(2 * features, num_classes, context_s))
+            self.context_head = (CausalMultiScaleContext(2 * features, num_classes, norm=context_norm)
+                                 if context == "causal"
+                                 else MeanContext(2 * features, num_classes, context_s, norm=context_norm))
             self.classifier = None
         else:
             self.context_head = None

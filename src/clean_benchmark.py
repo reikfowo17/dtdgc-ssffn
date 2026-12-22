@@ -14,6 +14,7 @@ from urllib.request import urlopen
 import numpy as np
 from scipy.signal import butter, sosfilt
 
+from . import hard_background as hb
 from . import window_benchmark as bm
 from .data import FS, parse_summary
 from .montage import CHANNELS
@@ -268,6 +269,29 @@ def fit(x, y, args, device, epochs, norm=None, model=None):
     return model, norm, info
 
 
+def background_arms(case, sources, base, cp_data, args, device):
+    fitted, record = {}, {}
+    jobs = [('CP', sources, cp_data, args.source_cap, args.source_cap, args.cp_epochs)]
+    if 'PS' in base:
+        with np.load(args.cache / f'{case}.npz') as z:
+            jobs.append(('PS', [case], (z['xps'], z['yps']), 400, 400, args.ps_epochs))
+    for name, cases, (x, y), used, k, epochs in jobs:
+        model, norm, _ = base[name]
+        extra = {'rand': [], 'hard': []}
+        record[name] = {}
+        for c in cases:
+            got, record[name][c] = hb.extra_background(hb.load_pool(args.pool / f'{c}.npz'), model, norm, args,
+                                                       device, used, k)
+            for arm, v in got.items():
+                extra[arm].append(v)
+        for arm, parts in extra.items():
+            add = np.concatenate(parts)
+            if len(add):
+                fitted[f'{name}_{arm}'] = fit(np.concatenate((x, add)), np.r_[y, np.zeros(len(add), np.int64)],
+                                              args, device, epochs, norm=norm)
+    return fitted, record
+
+
 def fold(case, manifest, args, device):
     dest = args.out / f'{case}.json'
     if dest.is_file():
@@ -280,16 +304,23 @@ def fold(case, manifest, args, device):
         with np.load(args.cache / f'{c}.npz') as z:
             xx.append(z['xcp'])
             yy.append(z['ycp'])
-    cp, norm, info = fit(np.concatenate(xx), np.concatenate(yy), args, device, args.cp_epochs)
+    arms = getattr(args, 'pool', None) is not None
+    cp_data = np.concatenate(xx), np.concatenate(yy)
     del xx, yy
+    cp, norm, info = fit(*cp_data, args, device, args.cp_epochs)
     fitted = {'CP': (cp, norm, info)}
     with np.load(args.cache / f'{case}.npz') as z:
         if 'xps' in z:
             fitted['PS'] = fit(z['xps'], z['yps'], args, device, args.ps_epochs)
-        for n in BUDGETS:
+        for n in () if arms else BUDGETS:
             if f'x{n}' in z:
                 fitted[f'FT{n}'] = fit(z[f'x{n}'], z[f'y{n}'], args, device, args.ft_epochs,
                                       norm=norm, model=copy.deepcopy(cp))
+    mined = None
+    if arms:
+        more, mined = background_arms(case, sources, fitted, cp_data, args, device)
+        fitted.update(more)
+    del cp_data
     bm.log(f'{case}: trained {list(fitted)}; now scanning continuous EEG')
     _, _, files = protocol(case, manifest)
     rng = np.random.default_rng(args.seed)
@@ -341,16 +372,21 @@ def fold(case, manifest, args, device):
               'temporal': getattr(args, 'temporal', 'moderntcn'), 'context_s': context_s,
               'arch': getattr(args, 'arch', 'dtdgc'), 'stem': getattr(args, 'stem', None),
               'context': getattr(args, 'context', None), 'readout': getattr(args, 'readout', 'project'),
+              'embed': getattr(args, 'embed', 'linear'),
+              'context_norm': getattr(args, 'context_norm', 'layer'),
+              'spectrum': getattr(args, 'spectrum', 'linear'),
               'seed': args.seed, 'smoke': args.smoke, 'models': {},
               'source_cap': args.source_cap, 'channels': list(CHANNELS),
               'calibration_seconds': [n for n in BUDGETS if f'FT{n}' in fitted]}
+    if mined is not None:
+        report['background_arms'] = mined
     logits = {}
     for m, (model, normalizer, info) in fitted.items():
         logits[m] = np.concatenate(scores[m]).astype(np.float32)
         p = (1 / (1 + np.exp(-logits[m].astype(np.float64)))).astype(np.float32)
         scores[m] = p
         robust = {}
-        conditions = [('clean', None, None)] + ([] if args.smoke else [
+        conditions = [('clean', None, None)] + ([] if args.smoke or arms else [
             (f'{kind}:{level}', kind, level) for kind, levels in bm.PERTURBATIONS.items() for level in levels])
         for condition, kind, level in conditions:
             noise = np.random.default_rng(args.seed + 3000)
@@ -402,13 +438,15 @@ def summarize(out):
 
 def main():
     p = argparse.ArgumentParser(description='Independent binary EEG benchmark on CHB-MIT and Helsinki, with resumable per-recording outputs.')
-    p.add_argument('phase', choices=('prepare', 'run', 'summary'))
+    p.add_argument('phase', choices=('prepare', 'pool', 'run', 'summary'))
     p.add_argument('--dataset', choices=CASES, required=True)
     p.add_argument('--cohort', nargs='+')
     p.add_argument('--cases', nargs='+')
     p.add_argument('--cache', type=Path, required=True)
     p.add_argument('--out', type=Path, required=True)
     p.add_argument('--raw-dir', type=Path)
+    p.add_argument('--pool', type=Path,
+                   help='Folder of pre-seizure background pools; adds random and mined background arms, skips FT')
     p.add_argument('--seed', type=int, default=7)
     p.add_argument('--source-cap', type=int, default=128)
     p.add_argument('--ps-epochs', type=int, default=100)
@@ -430,16 +468,29 @@ def main():
                         'context-s seconds (control for extra input); default: from --temporal/--context-s')
     p.add_argument('--readout', choices=('project', 'channel_conv'), default='project',
                    help='Spectral graph readout: project = original 320->3584 FC, channel_conv = channel-preserving 1x1 conv')
+    p.add_argument('--embed', choices=('linear', 'conv'), default='linear',
+                   help='Spectral node embedding: linear = original 256->64 FC, conv = shared temporal filters with mean pooling')
+    p.add_argument('--context-norm', choices=('layer', 'none'), default='layer',
+                   help='LayerNorm inside the context head; none removes both layers')
+    p.add_argument('--spectrum', choices=('linear', 'log'), default='linear',
+                   help='Wavelet magnitude scale: log = log magnitude standardized per scale on training batches')
     p.add_argument('--log-every', type=int, default=0)
     p.add_argument('--device', default='auto')
     p.add_argument('--smoke', action='store_true')
     args = p.parse_args()
-    if args.arch != 'dtdgc' and (args.stem or args.readout != 'project'):
-        p.error(f'{args.arch} does not take --stem/--readout')
+    if args.arch != 'dtdgc' and (args.stem or args.readout != 'project' or args.embed != 'linear'
+                                 or args.spectrum != 'linear'):
+        p.error(f'{args.arch} does not take --stem/--readout/--embed/--spectrum')
     if args.arch in ('deepconvnet', 'tcn') and (args.context_s != 1 or args.context):
         p.error(f'{args.arch} takes single 1 s windows: no --context-s/--context')
     if args.arch == 'eegnet' and (args.context_s > 1) != (args.context in ('causal', 'mean')):
         p.error('eegnet needs --context causal/mean together with --context-s > 1')
+    if args.phase == 'pool' and args.pool is None:
+        p.error('pool needs --pool')
+    if args.pool is not None and args.dataset != 'chb':
+        p.error('--pool is only defined for CHB-MIT')
+    if args.context_norm != 'layer' and (args.arch != 'dtdgc' or args.context_s == 1):
+        p.error('--context-norm none needs --arch dtdgc and --context-s > 1')
     args.cohort = args.cohort or CASES[args.dataset]
     cases = args.cases or args.cohort
     if set(args.cohort) - set(CASES[args.dataset]) or set(cases) - set(args.cohort):
@@ -453,6 +504,9 @@ def main():
     if args.phase == 'prepare':
         for c in cases:
             prepare(c, manifest, args)
+    elif args.phase == 'pool':
+        for c in cases:
+            hb.prepare_pool(c, manifest, args, edf, windows)
     else:
         import torch
         from .runtime import resolve_device

@@ -89,7 +89,9 @@ def train(clips, targets, args, device, num_classes, on_epoch=None, model=None):
                            temporal=getattr(args, "temporal", "legacy"),
                            context_s=getattr(args, "context_s", 1),
                            stem=getattr(args, "stem", None), context=getattr(args, "context", None),
-                           readout=getattr(args, "readout", "project"))
+                           readout=getattr(args, "readout", "project"), embed=getattr(args, "embed", "linear"),
+                           context_norm=getattr(args, "context_norm", "layer"),
+                           spectrum=getattr(args, "spectrum", "linear"))
     model = model.to(device)
     loader = DataLoader(TensorDataset(torch.from_numpy(clips), torch.from_numpy(targets)),
                         batch_size=args.batch_size, shuffle=True,

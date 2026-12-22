@@ -1,10 +1,11 @@
 # DTDGC-SSFFN: tài liệu nghiên cứu
 
-**Bắt đầu từ [tiến độ và kết quả CP](workspace-spec-memory.md).** Nhóm đang đánh giá khả năng phát hiện cơn trên bệnh nhân mới khi dữ liệu huấn luyện của mỗi ca nguồn có giới hạn.
+**Cập nhật nhanh cho cả nhóm: [tiến độ 22/12/2026](tien-do-2026-12-22.md).** Chi tiết: [tiến độ và kết quả CP](workspace-spec-memory.md). Nhóm đang đánh giá khả năng phát hiện cơn trên bệnh nhân mới khi dữ liệu huấn luyện của mỗi ca nguồn có giới hạn.
 
 ## 01 · Nghiên cứu và kiến trúc
 
 - [Đối chiếu 10 nghiên cứu EEG](01-nghien-cuu/doi-chieu-10-nghien-cuu-eeg.md): kiến trúc, cách chia, đơn vị chấm và câu hỏi cho bài hội nghị.
+- [Đối chiếu kiến trúc và hướng cải tiến, 22/12](01-nghien-cuu/doi-chieu-kien-truc-va-huong-cai-tien-2026-12-22.md): các bài 2024–2026, điểm trùng với ta và thứ tự việc nên thử.
 - [Đánh giá CP và học kênh EEG](01-nghien-cuu/danh-gia-cp-va-hoc-kenh-eeg.md): SzCORE, chín nghiên cứu, giới hạn cơn nguồn và điều kiện cách ly người đích.
 - [Phân tích từng khối DTDGC-SSFFN](phan-tich-kien-truc-dtdgc.md).
 - [Các câu hỏi phản biện về protocol và V1](01-nghien-cuu/phan-bien-protocol-va-v1.md).

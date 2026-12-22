@@ -31,6 +31,7 @@ class MorletBank(nn.Module):
 
 PAPER_BANDS = ((0.5, 4), (4, 8), (8, 12), (12, 30), (30, 50))
 TOTAL_SCALES = 150
+LOG_FLOOR = 1e-2
 
 
 def scale_frequencies(total=TOTAL_SCALES, fs=256):
@@ -38,7 +39,7 @@ def scale_frequencies(total=TOTAL_SCALES, fs=256):
 
 
 class ScaleBank(nn.Module):
-    def __init__(self, samples=256, fs=256, total=TOTAL_SCALES):
+    def __init__(self, samples=256, fs=256, total=TOTAL_SCALES, spectrum="linear"):
         super().__init__()
         frequencies = scale_frequencies(total, fs)
         groups = [((frequencies >= lo) & (frequencies < hi)).nonzero().flatten() for lo, hi in PAPER_BANDS]
@@ -55,11 +56,14 @@ class ScaleBank(nn.Module):
         self.register_buffer("frequencies", frequencies[used].float())
         self.compress = nn.ModuleList(nn.Linear(n, 1) for n in self.sizes)
         self.samples = samples
+        self.log_norm = nn.BatchNorm2d(len(used), affine=False) if spectrum == "log" else None
 
     def forward(self, x):
         spectrum = torch.fft.fft(x, n=self.fft_size)
         coefficients = torch.fft.ifft(spectrum[:, None] * self.kernels[None, :, None])
         magnitude = coefficients[..., self.samples - 1:2 * self.samples - 1].abs()
+        if self.log_norm is not None:
+            magnitude = self.log_norm((magnitude + LOG_FLOOR).log())
         bands = magnitude.split(self.sizes, dim=1)
         return torch.stack([fc(b.movedim(1, -1)).squeeze(-1) for fc, b in zip(self.compress, bands, strict=True)],
                            dim=1)
@@ -78,15 +82,32 @@ class DualTopologyGraph(nn.Module):
         return self.merge(torch.cat((h, v), dim=-1)) + x
 
 
-class DTDGCN(nn.Module):
-    def __init__(self, samples, width, features, cwt="legacy", readout="project"):
+class ConvEmbedding(nn.Module):
+    def __init__(self, width, kernel=31, stride=4):
         super().__init__()
+        self.filters = nn.Conv1d(1, width, kernel, stride=stride)
+        self.mix = nn.Linear(width, width)
+
+    def forward(self, x):
+        batch, channels, samples = x.shape
+        y = F.gelu(self.filters(x.reshape(batch * channels, 1, samples))).mean(dim=-1)
+        return F.gelu(self.mix(y)).unflatten(0, (batch, channels))
+
+
+class DTDGCN(nn.Module):
+    def __init__(self, samples, width, features, cwt="legacy", readout="project", embed="linear", spectrum="linear"):
+        super().__init__()
+        if spectrum not in ("linear", "log") or (spectrum == "log" and cwt != "scales150"):
+            raise ValueError("spectrum is 'linear' or 'log', and 'log' needs cwt 'scales150'")
         if cwt not in ("legacy", "scales150"):
             raise ValueError(f"Unknown CWT variant: {cwt}")
         if readout not in ("project", "channel_conv"):
             raise ValueError(f"Unknown spectral readout: {readout}")
-        self.cwt = MorletBank(samples) if cwt == "legacy" else ScaleBank(samples)
+        if embed not in ("linear", "conv"):
+            raise ValueError(f"Unknown node embedding: {embed}")
+        self.cwt = MorletBank(samples) if cwt == "legacy" else ScaleBank(samples, spectrum=spectrum)
         self.embeddings = nn.ModuleList(
+            ConvEmbedding(width) if embed == "conv" else
             nn.Sequential(nn.Linear(samples, width), nn.GELU(), nn.Linear(width, width), nn.GELU())
             for _ in BAND_FREQUENCIES
         )
