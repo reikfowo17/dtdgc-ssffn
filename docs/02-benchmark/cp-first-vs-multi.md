@@ -6,7 +6,7 @@
 
 ## Đối chiếu cách đánh giá CP năm 2026
 
-Tổng quan chọn lọc bổ sung cho [10 nghiên cứu EEG](../01-nghien-cuu/doi-chieu-10-nghien-cuu-eeg.md). Đây là mô tả do tác giả công bố, chưa phải kết quả tái lập của nhóm.
+Tổng quan chọn lọc bổ sung cho [10 nghiên cứu EEG](../01-tai-lieu-lien-quan/doi-chieu-10-nghien-cuu-eeg.md). Đây là mô tả do tác giả công bố, chưa phải kết quả tái lập của nhóm.
 
 - [Lian & Wen](https://doi.org/10.1142/S0129065727500390), §3.1.1 và §4.2.7: 22 người, gộp 01/21, bỏ 24. Chọn quy tắc 4/6 cửa sổ 2 giây trên validation nguồn. Báo 149/165 cơn và 2,4 báo giả/24 giờ trên 930,6 giờ. Phân loại đoạn chọn sẵn và phát hiện liên tục là hai phép đo khác nhau.
 - [Ghoul et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC13807812/), Patient-Independent Cross-Patient Validation: 23 fold ngoài, 5 fold trong theo người, gộp 01/21 ở cả hai vòng. Học bất thường từ nền, chấm toàn bộ timeline đích. Đây là ví dụ về tách người, không phải mô hình dùng nhiều cơn dương.
@@ -15,7 +15,7 @@ Tổng quan chọn lọc bổ sung cho [10 nghiên cứu EEG](../01-nghien-cuu/d
 
 **Tách theo người và giới hạn cơn nguồn là hai quyết định riêng.** Trong fold test A, dùng cơn sau của B được phép nếu toàn bộ dữ liệu của A bị loại khỏi huấn luyện và chọn tham số. B có thể làm đích ở fold khác, nên phải khởi tạo lại mô hình và chuẩn hóa. Multi không còn thỏa điều kiện chỉ dùng vùng trước mốc của mọi người trong benchmark chính.
 
-Xem [đối chiếu chín bài và SzCORE](../01-nghien-cuu/danh-gia-cp-va-hoc-kenh-eeg.md). Yan ghi rõ 01 và 21 ở hai fold khác nhau. Mô tả 24 fold của Ali chưa xác nhận loại đồng thời hai mã. Khi gộp kết quả theo người, không thể sửa ngược việc mô hình đã thấy người đích trong train nếu cách chia ban đầu sai.
+Xem [đối chiếu chín bài và SzCORE](../01-tai-lieu-lien-quan/danh-gia-cp-va-hoc-kenh-eeg.md). Yan ghi rõ 01 và 21 ở hai fold khác nhau. Mô tả 24 fold của Ali chưa xác nhận loại đồng thời hai mã. Khi gộp kết quả theo người, không thể sửa ngược việc mô hình đã thấy người đích trong train nếu cách chia ban đầu sai.
 
 ## Đối chứng trên 174 cơn
 
@@ -25,7 +25,7 @@ Xem [đối chiếu chín bài và SzCORE](../01-nghien-cuu/danh-gia-cp-va-hoc-k
 | B. Matched Multi | Mọi cơn nguồn đủ điều kiện | Giữ mốc nền và số mốc dương từng mã ca như A. B trừ A đo tác động của cách phân bổ mẫu qua các cơn, có thể kèm khác biệt về phiên ghi và độ phủ ngữ cảnh. |
 | C. Expanded Multi | Cùng tập cơn đủ điều kiện như B | Tăng ngân sách đã định trước. Đối chiếu với B và báo riêng số bước tối ưu để tránh gán tác động của huấn luyện lâu hơn cho số mẫu. |
 
-Nếu số mốc dương ít hơn số cơn, B không thể đại diện mọi cơn. Ghi số cơn thực lấy, số giây tín hiệu duy nhất và số mốc theo từng lớp. Giữ cùng khoảng test, seed và luật chấm cho Original, V1 + CC và EEGNet. Khi chấm A là người đích, mô hình tạo điểm validation trên B là người nguồn cũng phải loại A. [Hiệu chỉnh liên fold hiện tại](../fa-calibration-plan.md) chưa bảo đảm điều này. Cần tạo dự đoán validation trong từng fold ngoài.
+Nếu số mốc dương ít hơn số cơn, B không thể đại diện mọi cơn. Ghi số cơn thực lấy, số giây tín hiệu duy nhất và số mốc theo từng lớp. Giữ cùng khoảng test, seed và luật chấm cho Original, V1 + CC và EEGNet. Khi chấm A là người đích, mô hình tạo điểm validation trên B là người nguồn cũng phải loại A. [Hiệu chỉnh liên fold hiện tại](hieu-chinh-nguong-fa.md) chưa bảo đảm điều này. Cần tạo dự đoán validation trong từng fold ngoài.
 
 ### Kế hoạch Kaggle ngày 20/12/2026
 
@@ -46,7 +46,7 @@ Kiểm tra trước khi chạy: `chb06_01.edf` có ba cơn. Khi 06 làm nguồn 
 
 ## Kết quả tạm thời ngày 19/12, seed 7
 
-[Pilot](../../results/99_archive_and_pilots/cp_pilot_s7/) đã lưu 38/48 lượt huấn luyện. Ba mô hình đủ sáu người; V1 + Channel Conv mới có `chb01`. [Mã chạy](../../scripts/cp_pilot.py) và `manifest.json` trong từng thư mục ghi mẫu đã chọn. 11 EDF khớp SHA-256 của PhysioNet. Với từng người nguồn từ 01 đến 06, First dùng lần lượt 40, 82, 52, 49, 115 và 14 mốc cơn. Multi chia thành 20+20, 41+41, 26+26, 24+25, 57+58 và 7+7. Mỗi nhánh dùng lại cùng 128 mốc nền mỗi người nguồn.
+[Pilot](../../results/comparison/pilots/cp_sampling_s7_6cases/) đã lưu 38/48 lượt huấn luyện. Ba mô hình đủ sáu người; V1 + Channel Conv mới có `chb01`. [Mã chạy](../../scripts/cp_sampling/cp_pilot.py) và `manifest.json` trong từng thư mục ghi mẫu đã chọn. 11 EDF khớp SHA-256 của PhysioNet. Với từng người nguồn từ 01 đến 06, First dùng lần lượt 40, 82, 52, 49, 115 và 14 mốc cơn. Multi chia thành 20+20, 41+41, 26+26, 24+25, 57+58 và 7+7. Mỗi nhánh dùng lại cùng 128 mốc nền mỗi người nguồn.
 
 | Mô hình | AUROC First → Multi (%) | AP First → Multi (%) | Số người tăng AUROC |
 |---|---:|---:|---:|

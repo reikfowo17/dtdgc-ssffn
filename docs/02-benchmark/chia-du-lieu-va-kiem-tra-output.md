@@ -1,15 +1,15 @@
 # Chia dữ liệu và kiểm tra kết quả CHB-MIT, Helsinki
 
-**Câu hỏi chính:** nếu chỉ có một ít dữ liệu từ mỗi ca nguồn, mô hình có nhận ra cơn trên bệnh nhân mới không? Hai bộ dữ liệu có nhóm huấn luyện riêng. Xem `protocol`, `prepare`, `fold` trong [clean_benchmark.py](../../src/clean_benchmark.py).
+**Câu hỏi chính:** nếu chỉ có một ít dữ liệu từ mỗi ca nguồn, mô hình có nhận ra cơn trên bệnh nhân mới không? Hai bộ dữ liệu có nhóm huấn luyện riêng. Xem `protocol`, `prepare`, `fold` trong [clean_benchmark.py](../../src/benchmark/clean_benchmark.py).
 
 ## Chọn dữ liệu theo bệnh nhân và theo thời gian
 
-Áp dụng [quy tắc cách ly người đích](../01-nghien-cuu/danh-gia-cp-va-hoc-kenh-eeg.md) từ lúc lập danh sách nguồn đến khi chọn ngưỡng cho thí nghiệm xác nhận. [First/Multi](cp-first-vs-multi.md) thay đổi cách chọn cơn nguồn. Lưu cache và output riêng theo protocol, seed và ngữ cảnh, kèm danh sách mốc thực lấy theo người, EDF, cơn và lớp.
+Áp dụng [quy tắc cách ly người đích](../01-tai-lieu-lien-quan/danh-gia-cp-va-hoc-kenh-eeg.md) từ lúc lập danh sách nguồn đến khi chọn ngưỡng cho thí nghiệm xác nhận. [First/Multi](cp-first-vs-multi.md) thay đổi cách chọn cơn nguồn. Lưu cache và output riêng theo protocol, seed và ngữ cảnh, kèm danh sách mốc thực lấy theo người, EDF, cơn và lớp.
 
-- **CHB-MIT:** 24 mã ca, 23 người. Loại cả `chb01` và `chb21` khỏi nguồn khi một trong hai là đích. Mỗi ca nguồn chỉ cung cấp phần từ đầu file EDF chứa cơn đầu đến hết cơn đó. Ở đích, cả ba chế độ chấm trên phần còn lại của file này và các EDF tiếp theo theo manifest. Các file trước đó và cơn đầu không nằm trong test. Mốc bắt đầu test cần nhãn cơn đầu. Xem [lưu ý nhãn chb24](../03-tai-lap/kiem-ke-nhan-chb-va-helsinki.md).
+- **CHB-MIT:** 24 mã ca, 23 người. Loại cả `chb01` và `chb21` khỏi nguồn khi một trong hai là đích. Mỗi ca nguồn chỉ cung cấp phần từ đầu file EDF chứa cơn đầu đến hết cơn đó. Ở đích, cả ba chế độ chấm trên phần còn lại của file này và các EDF tiếp theo theo manifest. Các file trước đó và cơn đầu không nằm trong test. Mốc bắt đầu test cần nhãn cơn đầu. Xem [lưu ý nhãn chb24](../03-paper-goc/kiem-ke-nhan-chb-va-helsinki.md).
 - **Helsinki:** chỉ chấm giây đủ ba nhãn, ít nhất hai phiếu dương là cơn. Nếu có thể lấy đoạn đầu gồm nền và cơn mà vẫn còn cơn phía sau, dùng phần sau cho cả ba chế độ. Nếu không, chỉ chấm CP trên toàn bộ phần có nhãn, kể cả trẻ không có cơn. `protocol()` xác định riêng đoạn dùng khi trẻ này làm nguồn cho fold khác.
-- **CP (cross-patient):** `sampled` chọn tối đa 128 mốc mỗi lớp trên mỗi **mã ca** nguồn, không hoàn lại. Không bảo đảm cân bằng hai lớp hay đồng đều theo người. `chb01` và `chb21` đều có thể làm nguồn cho bệnh nhân thứ ba. Mô hình và bộ chuẩn hóa của fold đích chỉ học trên nguồn. Xem riêng [giới hạn khi chọn ngưỡng](../fa-calibration-plan.md).
-- **PS (patient-specific):** học trên đoạn đầu của chính ca đích, lấy 400 mẫu mỗi lớp. Khi thiếu, lặp mẫu và thêm nhiễu vào bản sao. Đây là chế độ đối chứng của benchmark nhị phân, khác [tái lập theo email](../03-tai-lap/ket-qua-tai-lap-chb24.md).
+- **CP (cross-patient):** `sampled` chọn tối đa 128 mốc mỗi lớp trên mỗi **mã ca** nguồn, không hoàn lại. Không bảo đảm cân bằng hai lớp hay đồng đều theo người. `chb01` và `chb21` đều có thể làm nguồn cho bệnh nhân thứ ba. Mô hình và bộ chuẩn hóa của fold đích chỉ học trên nguồn. Xem riêng [giới hạn khi chọn ngưỡng](hieu-chinh-nguong-fa.md).
+- **PS (patient-specific):** học trên đoạn đầu của chính ca đích, lấy 400 mẫu mỗi lớp. Khi thiếu, lặp mẫu và thêm nhiễu vào bản sao. Đây là chế độ đối chứng của benchmark nhị phân, khác [tái lập theo email](../03-paper-goc/ket-qua-tai-lap-chb24.md).
 - **FT (fine-tuning):** giữ bộ chuẩn hóa CP, tinh chỉnh trọng số với 60, 180 hoặc 300 mốc một giây có nhãn từ đoạn đầu của đích. Các tập lồng nhau, ưu tiên tỷ lệ 1:1, bù bằng lớp còn lại nếu thiếu. Bỏ ca không đủ ngân sách. Với context 5 giây, số mốc có nhãn khác tổng số giây tín hiệu đầu vào.
 - **Chấm điểm:** khởi động lại làm trơn và gộp cảnh báo ở biên file hoặc khoảng trống nhãn. Mẫu số FA/h là thời gian nền có nhãn. So sánh từng cặp trên cùng `case_ids` và khoảng test.
 
@@ -42,4 +42,4 @@ kaggle kernels push -p results/full_benchmark/stage/dtdgc-full-helsinki-1of10 --
 kaggle kernels status adonis122/dtdgc-full-helsinki-1of10
 ```
 
-Collect outputs into a distinct directory per shard, using `--page-size 200` for the output listing. When all shards are downloaded, check expected IDs, empty failure lists, non-smoke configuration, finite probability arrays, and identical held-out labels across models inside each fold. Combine the case JSON/NPZ pairs into one directory per dataset, then run `python -m src.clean_benchmark summary --dataset <chb|helsinki> --cache <cache-dir> --out <combined-dir>`. Do not include pilot files in those directories.
+Collect outputs into a distinct directory per shard, using `--page-size 200` for the output listing. When all shards are downloaded, check expected IDs, empty failure lists, non-smoke configuration, finite probability arrays, and identical held-out labels across models inside each fold. Combine the case JSON/NPZ pairs into one directory per dataset, then run `python -m src.benchmark.clean_benchmark summary --dataset <chb|helsinki> --cache <cache-dir> --out <combined-dir>`. Do not include pilot files in those directories.

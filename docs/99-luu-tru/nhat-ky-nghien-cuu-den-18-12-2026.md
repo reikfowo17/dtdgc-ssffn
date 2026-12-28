@@ -1,6 +1,6 @@
 # Nhật ký DTDGC-SSFFN đến 18/12/2026
 
-> Lưu trữ. Các quyết định, trạng thái GPU, đường dẫn và danh sách việc chờ dưới đây thuộc các phiên trước. [Định hướng CP ngày 19/12](../workspace-spec-memory.md) thay thế mục 7. Xem [mục lục](../README.md) để tìm tài liệu đang dùng.
+> Lưu trữ. Các quyết định, trạng thái GPU, đường dẫn và danh sách việc chờ dưới đây thuộc các phiên trước. [Định hướng CP ngày 19/12](tien-do-cp-2026-12-20.md) thay thế mục 7. Xem [mục lục](../README.md) để tìm tài liệu đang dùng.
 
 > **Last updated:** 2026-12-17 (Rev 3 — RAIDS 2027 Scope Locked, 3-Seed EEGNet vs DTDGC, Architectural Dissection & `--readout channel_conv` Ready)  
 > **Workspace root:** `d:\NCKH\dtdgc-ssffn` (branch `main`)  
@@ -87,7 +87,7 @@
 - **Fixes applied:**
   1. Split long continuous alarms (> 300s) into 300s chunks (`max_alarm_s=300`) so multi-hour alarms cannot count as a single false alarm or inflate detection.
   2. Expanded threshold search grid up to `0.9999999` and switched continuous-stream outputs (`clean_benchmark.py`) to save raw **logits** (fixing float32 `1.0` probability saturation observed on 3.0% of CHB PS and 4.6% of Helsinki PS background seconds).
-  3. Post-hoc parameter selection on predictions from other folds (`smoothing k ∈ {1,5,10,20}`, `persistence m ∈ {1,3,5,10}`, `threshold θ`), optimizing pooled sensitivity at targets **1 FA/h**, **2 FA/h**, and **SzCORE-style Event-F1**. See [limitations](../fa-calibration-plan.md).
+  3. Post-hoc parameter selection on predictions from other folds (`smoothing k ∈ {1,5,10,20}`, `persistence m ∈ {1,3,5,10}`, `threshold θ`), optimizing pooled sensitivity at targets **1 FA/h**, **2 FA/h**, and **SzCORE-style Event-F1**. See [limitations](../02-benchmark/hieu-chinh-nguong-fa.md).
 - **Baseline CHB-MIT Calibrated Results (`03_clean_benchmark_dtdgc/chb24_s7/calibration/calibration.md`):**
   - `CP`: default `77.0% / 17.84 FAh` → `@1 FA/h: 19.0% / 1.20` | `@2 FA/h: 31.6% / 2.02` | Event-F1 `13.9% pooled / 24.1% subj-mean`.
   - `PS`: default `80.5% / 6.90 FAh` → `@1 FA/h: 42.0% / 0.98` | `@2 FA/h: 53.4% / 2.17` | Event-F1 `26.2% / 35.4%`.
@@ -162,15 +162,15 @@
 
 ## 6. Presentation, Reports & Documentation Artifacts
 
-- **Advisor Progress Report (Phase 1):** [reproduction report](../03-tai-lap/ket-qua-tai-lap-chb24.md).
+- **Advisor Progress Report (Phase 1):** [reproduction report](../03-paper-goc/ket-qua-tai-lap-chb24.md).
 - **Benchmark & V1 Slide Deck (`slides/`):**
   - `slides/dtdgc-theme.sty` — Typst-inspired `297mm × 167.0625mm` Beamer theme, New Computer Modern (`NewCM10`, fallback `texgyretermes`), UIT Deep Navy (`#1B365D`) + Clinical Teal (`#1E6F6B`) + Alert Terracotta (`#B83B2A`).
   - `slides/slides.tex` & `slides/slides.pdf` — 12 pages (`xeLaTeX` on Overleaf; upload `dtdgc-theme.sty` + `figs/` alongside `main.tex`).
 - **Research Audits & Plans (`docs/`):**
-  - [Architectural dissection](../phan-tich-kien-truc-dtdgc.md), 1-NN, neighbor-exclusion and random-label probes.
+  - [Architectural dissection](../03-paper-goc/phan-tich-kien-truc-dtdgc.md), 1-NN, neighbor-exclusion and random-label probes.
   - [Contribution audit](danh-gia-dong-gop-truoc-ablation.md).
-  - [Reviewer Q&A](../01-nghien-cuu/phan-bien-protocol-va-v1.md), pre-seizure data and post-ictal FA checks.
-  - [Post-hoc calibration](../fa-calibration-plan.md), long alarms and logit storage.
+  - [Reviewer Q&A](../04-lite/phan-bien-protocol-va-v1.md), pre-seizure data and post-ictal FA checks.
+  - [Post-hoc calibration](../02-benchmark/hieu-chinh-nguong-fa.md), long alarms and logit storage.
 
 ---
 
