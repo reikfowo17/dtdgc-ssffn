@@ -1,6 +1,6 @@
 # Nhật ký DTDGC-SSFFN đến 18/12/2026
 
-> Lưu trữ. Các quyết định, trạng thái GPU, đường dẫn và danh sách việc chờ dưới đây thuộc các phiên trước. [Định hướng CP ngày 19/12](tien-do-cp-2026-12-20.md) thay thế mục 7. Xem [mục lục](../README.md) để tìm tài liệu đang dùng.
+> Lưu trữ. Các quyết định, trạng thái GPU, đường dẫn và danh sách việc chờ dưới đây thuộc các phiên trước. [Định hướng CP ngày 19/12](tien-do-cp-2026-12-20.md) thay thế mục 7. Xem [Tiến độ hiện tại](../00-tien-do/tien-do-hien-tai.md) để tìm tài liệu đang dùng.
 
 > **Last updated:** 2026-12-17 (Rev 3 — RAIDS 2027 Scope Locked, 3-Seed EEGNet vs DTDGC, Architectural Dissection & `--readout channel_conv` Ready)  
 > **Workspace root:** `d:\NCKH\dtdgc-ssffn` (branch `main`)  

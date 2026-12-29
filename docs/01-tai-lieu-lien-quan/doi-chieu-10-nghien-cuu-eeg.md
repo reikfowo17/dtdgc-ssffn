@@ -1,6 +1,6 @@
 # Phát hiện cơn trên EEG: đối chiếu 10 nghiên cứu với DTDGC-SSFFN
 
-20/12/2026 · [Mục lục](../README.md) · [Kết quả CP của nhóm](../99-luu-tru/tien-do-cp-2026-12-20.md) · [Đối chiếu cách tách người, lấy mẫu cơn và học kênh](danh-gia-cp-va-hoc-kenh-eeg.md)
+20/12/2026 · [Tiến độ hiện tại](../00-tien-do/tien-do-hien-tai.md) · [Kết quả CP của nhóm](../99-luu-tru/tien-do-cp-2026-12-20.md) · [Đối chiếu cách tách người, lấy mẫu cơn và học kênh](danh-gia-cp-va-hoc-kenh-eeg.md)
 
 **Lian và Wen là đối chứng gần nhất về câu hỏi lâm sàng.** Họ kiểm tra bệnh nhân mới trên CHB-MIT liên tục và báo cả số cơn phát hiện được, số báo giả và độ trễ. **Ma là đối chứng kiến trúc.** Còn để kiểm tra lợi ích của ngữ cảnh, thí nghiệm tách quá khứ và tương lai của LookAroundNet hữu ích nhất.
 

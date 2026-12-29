@@ -144,7 +144,7 @@ Vẫn chỉ là đối chiếu trên giấy: phần test, nhãn dùng để họ
 
 | Bài | Kết quả của bài | Ta, tính gần giống nhất |
 |---|---|---|
-| Chung 2026 | Gộp cơn 80,1% (113/141) ở 1,13; bỏ chb06, chb14, chb16, chb24 | Gộp cơn 77,1% ở 1,10 (mạng mới); 77,1% ở 1,16 (EEGNet + khối nền) |
+| Chung 2026 | Gộp cơn 80,1% (113/141) ở 1,13; bỏ chb06, chb14, chb16, chb24; ngưỡng chỉnh riêng từng người (phụ lục), nên số này lạc quan | Gộp cơn 77,1% ở 1,10 (mạng mới); 77,1% ở 1,16 (EEGNet + khối nền) |
 | EPI-SPA Net 2026 | Gộp cơn 52,4% (97/185) ở 6,51 báo giả/giờ gộp; theo người 71,9%, trung vị 0,70 báo giả/giờ; không dung sai | Không dung sai: gộp cơn 58,6% ở 1,00; theo người 73,0% |
 | Kartali 2026 | Theo người 72,0% ở 0,62; ngưỡng chỉnh theo từng người test; bỏ chb06 | Bỏ chb06: 72,6% ở 0,55; 81,7% ở 1,06, ngưỡng lấy từ người khác |
 

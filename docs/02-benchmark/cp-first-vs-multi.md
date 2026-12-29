@@ -1,6 +1,6 @@
 # CP: cùng số mẫu, một cơn hay nhiều cơn nguồn?
 
-20/12/2026 · [Mục lục](../README.md) · [Benchmark chính](chia-du-lieu-va-kiem-tra-output.md)
+20/12/2026 · [Tiến độ hiện tại](../00-tien-do/tien-do-hien-tai.md) · [Benchmark chính](chia-du-lieu-va-kiem-tra-output.md)
 
 **Câu hỏi:** Nếu giữ nguyên ngân sách mẫu của từng ca nguồn, lấy mẫu từ nhiều cơn thay vì cơn đầu có giúp phát hiện cơn trên người mới không? Ở seed 7, V1 Full đạt AUROC cửa sổ PS 93,30% và CP 81,86%. Khoảng cách đó chưa cho biết nguyên nhân. Hai chế độ khác cả bệnh nhân, số mẫu, chuẩn hóa và lịch huấn luyện.
 

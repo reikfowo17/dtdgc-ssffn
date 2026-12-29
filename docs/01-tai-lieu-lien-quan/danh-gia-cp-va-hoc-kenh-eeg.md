@@ -1,6 +1,6 @@
 # Đánh giá trên bệnh nhân mới: dùng bao nhiêu cơn nguồn và học gì từ các kênh EEG?
 
-20/12/2026 · [Mục lục](../README.md) · [Kết quả ba seed](../99-luu-tru/tien-do-cp-2026-12-20.md) · [Đối chứng First/Multi](../02-benchmark/cp-first-vs-multi.md)
+20/12/2026 · [Tiến độ hiện tại](../00-tien-do/tien-do-hien-tai.md) · [Kết quả ba seed](../99-luu-tru/tien-do-cp-2026-12-20.md) · [Đối chứng First/Multi](../02-benchmark/cp-first-vs-multi.md)
 
 **Trong fold kiểm tra A, có thể dùng nhiều cơn của B và học cách kết hợp các kênh EEG.** Điều kiện của CP độc lập theo người là loại A khỏi toàn bộ quá trình học và chọn mô hình cho fold đó. Giới hạn một cơn nguồn giúp nhóm nghiên cứu tình huống ít nhãn. Đây là lựa chọn riêng của benchmark.
 

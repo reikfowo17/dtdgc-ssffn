@@ -503,4 +503,4 @@ Câu gợi ý cho phần tái lập, cần xác nhận lại trên nhiều ca tr
 - Maiwald và cộng sự (2004). *Physica D* 194:357.
 - Zhang và cộng sự (2017). Understanding deep learning requires rethinking generalization. ICLR.
 - Kết quả và script các thí nghiệm mới (EEGNet, 1-NN, học thuộc nhãn, DTDGC chạy lại): `results/original/leakage_probes/chb01/runs`, `scripts/original/leakage_probes`.
-- Code và kết quả của nhóm: `src/original/model.py`, `src/original/spectral_graph.py`, `src/original/reproduction/author_run.py`, `src/benchmark/clean_benchmark.py`, [mục lục kết quả](../../results/README.md), [tài liệu nghiên cứu](../README.md).
+- Code và kết quả của nhóm: `src/original/model.py`, `src/original/spectral_graph.py`, `src/original/reproduction/author_run.py`, `src/benchmark/clean_benchmark.py`, [mục lục kết quả](../../results/README.md), [Tiến độ hiện tại](../00-tien-do/tien-do-hien-tai.md).

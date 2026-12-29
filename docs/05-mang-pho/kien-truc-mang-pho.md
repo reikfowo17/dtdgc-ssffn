@@ -1,6 +1,8 @@
-# Kiến trúc mạng phổ
+# Kiến trúc mạng phổ một nhánh
 
-Cập nhật 28/12/2026. Mã: [bands.py](../../src/spectral/bands.py) và [model.py](../../src/spectral/model.py). Trang này gom thông tin từ bảy thử nghiệm trong thư mục; số liệu đầy đủ nằm ở từng file.
+**Ứng viên kiến trúc hiện nay là [mạng ba nhánh `tri`](kien-truc-tri.md)**, dựng từ mạng một nhánh mô tả ở trang này.
+
+Cập nhật 29/12/2026. Mã: [bands.py](../../src/spectral/bands.py) và [model.py](../../src/spectral/model.py). Trang này gom thông tin từ bảy thử nghiệm trong thư mục; số liệu đầy đủ nằm ở từng file.
 
 ## Ý tưởng
 
@@ -66,20 +68,22 @@ Các số CHB-MIT ở bảng này đều chia bỏ từng người, 3 seed. S l�
 ## Có gì mới, có gì chưa
 
 - **Từng phần đều đã có trước:** năng lượng dải tần theo kênh, so với nền bệnh nhân, lật trái-phải. Xem [rà soát tài liệu](../01-tai-lieu-lien-quan/ra-soat-bai-phat-hien-con-2026-12-27.md).
-- **Chưa nên gọi mạng này là kiến trúc mới.** Hiện nó là một baseline phổ mạnh và là khung để gắn khối cải tiến.
+- **Chưa nên gọi mạng một nhánh này là kiến trúc mới.** Nó là baseline phổ mạnh và là một nhánh của mạng ba nhánh.
 - **Được viết:** một mạng phổ 9.657 tham số hơn EEGNet của benchmark ở Helsinki và Siena, ngang ở CHB-MIT.
 - **Chưa được viết:** mạng phổ tốt hơn EEGNet nói chung, hoặc khối nền giúp người mới nói chung.
 
-## Hướng cải tiến đang xét
+## Hướng cải tiến đã xét
 
-Khối nền giúp ở một bộ và hại ở bộ khác, nên ý tưởng là thêm **một cổng học khi nào nên tin nền**. Chưa kiểm tra tính mới và chưa chạy. Quy tắc dự kiến để nhận:
+Khối nền giúp ở một bộ và hại ở bộ khác, nên đã xét **một cổng học khi nào nên tin nền**. [Kiểm tra bước 1](thu-nghiem-cong-tin-nen-buoc-1-2026-12-28.md) cho thấy kể cả khi biết trước nên chọn bản nào cho từng người, S chỉ tăng 0,0 điểm trên CHB-MIT và 1,0 trên Helsinki. **Đã dừng, không train.**
 
-1. Trên CHB-MIT, không kém bản có nền.
-2. Trên Helsinki, không kém bản không nền.
-3. Hơn cách đơn giản là lấy trung bình điểm của hai bản.
+Điểm S đang mất chủ yếu ở người có cơn ngắn. [Rà soát tài liệu và kế hoạch](../01-tai-lieu-lien-quan/ra-soat-con-ngan-2026-12-28.md) đề xuất hàm mất mát theo cơn và đầu ra hai nhịp thời gian. [Hàm mất mát theo cơn](thu-nghiem-mat-mat-theo-con-2026-12-28.md) đã thử và **không đạt**: S giảm trên cả CHB-MIT và Helsinki, cơn ngắn không tăng. [Đầu ra hai nhịp](thu-nghiem-hai-nhip-2026-12-28.md) cũng **không đạt**: đo trên điểm đã lưu, S chỉ tăng 1,2 trên CHB-MIT và 0,6 trên Helsinki. **Hướng cơn ngắn đã dừng.**
 
 ## Các thử nghiệm nguồn
 
+- [Gắn vào DTDGC](thu-nghiem-gan-vao-dtdgc-2026-12-29.md) · [Nhánh sóng thô](thu-nghiem-nhanh-song-tho-2026-12-29.md) · [Mạng ba nhánh](thu-nghiem-mang-ba-nhanh-2026-12-29.md) · [Gộp và chọn nhánh](thu-nghiem-chon-nhanh-2026-12-29.md) · [Độ lặp lại dạng sóng](thu-nghiem-lap-lai-dang-song-2026-12-29.md) · [Cùng công thức với DTDGC](thu-nghiem-cung-cong-thuc-2026-12-29.md)
+- [Đầu ra hai nhịp](thu-nghiem-hai-nhip-2026-12-28.md)
+- [Hàm mất mát theo cơn](thu-nghiem-mat-mat-theo-con-2026-12-28.md)
+- [Cổng tin nền, bước 1](thu-nghiem-cong-tin-nen-buoc-1-2026-12-28.md)
 - [Thử từng khối và ghép mạng](thu-nghiem-tung-khoi-2026-12-27.md)
 - [Trộn kênh](thu-nghiem-tron-kenh-2026-12-28.md) · [Làm sạch nền](thu-nghiem-lam-sach-nen-2026-12-28.md) · [Khối nền trên Helsinki](thu-nghiem-helsinki-khoi-nen-2026-12-28.md)
 - [Lượng nhãn](thu-nghiem-luong-nhan-2026-12-28.md) · [Siena](thu-nghiem-siena-2026-12-28.md) · [Cửa sổ dài](thu-nghiem-cua-so-dai-2026-12-28.md)
