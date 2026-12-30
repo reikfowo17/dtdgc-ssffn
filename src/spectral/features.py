@@ -49,13 +49,13 @@ def matches(frames, sizes=SIZES):
     return out
 
 
-def repetition(part):
+def repetition(part, span=SPAN, sizes=SIZES):
     flat = lfilter(FIR, 1, part.transpose(1, 0, 2).reshape(NCH, -1), axis=-1)[:, ::RATE // SLOW]
     edge = np.diff(flat, axis=-1)[:, SLOW - 1:]
     got = []
     for v in (flat[:, SLOW:], edge):
-        frames = np.lib.stride_tricks.sliding_window_view(v, SPAN * SLOW, axis=-1)[:, ::SLOW]
-        got += [np.stack(v) for v in zip(*(matches(ch) for ch in frames), strict=True)]
+        frames = np.lib.stride_tricks.sliding_window_view(v, span * SLOW, axis=-1)[:, ::SLOW]
+        got += [np.stack(v) for v in zip(*(matches(ch, sizes) for ch in frames), strict=True)]
     return np.stack(got, -1).transpose(1, 0, 2)
 
 

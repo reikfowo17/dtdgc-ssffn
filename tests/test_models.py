@@ -1,8 +1,8 @@
 import torch
 
-from src.model import DTDGCSSFFN
-from src.spectral import MorletBank
-from src.topology import CHANNELS, montage_masks, propagation_matrix
+from src.lite.model import DTDGCSSFFN
+from src.original.spectral_graph import MorletBank
+from src.montage import CHANNELS, montage_masks, propagation_matrix
 
 
 def test_montage_keeps_horizontal_and_vertical_relations_distinct():
