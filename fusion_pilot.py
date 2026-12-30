@@ -1,11 +1,13 @@
 """Run with python -m fusion_pilot after fetch_pilot.py."""
 
-from pathlib import Path
 import re
+from pathlib import Path
+
 import edfio
 import numpy as np
 import torch
 from scipy.signal import firwin, lfilter
+
 from src.montage import CHANNELS
 from src.spectral.features import extract
 from src.spectral.three_branch import ThreeBranchNet
@@ -13,7 +15,7 @@ from src.spectral.three_branch import ThreeBranchNet
 torch.set_num_threads(2)
 
 
-def excerpt(path):
+def excerpt(path, *, raw_256=False, continuous=False):
     eeg = edfio.read_edf(path)
     channels = {}
     for sig in eeg.signals:
@@ -31,10 +33,14 @@ def excerpt(path):
     y = np.zeros(length)
     for a, b in zip(times[::2], times[1::2]):
         y[a:b] = 1
-    start = max(0, times[0] - 300)
-    stop = min(length, times[1] + 300)
+    start = 0 if continuous else max(0, times[0] - 300)
+    stop = length if continuous else min(length, times[1] + 300)
     left = max(0, start - 1)
     raw = np.stack([s.data[left * 256 : stop * 256] for s in selected])
+    if raw_256:
+        return raw[:, (start - left) * 256 :].reshape(18, -1, 256).transpose(
+            1, 0, 2
+        ).astype("f"), y[start:stop]
     filtered = lfilter(firwin(41, 0.5), 1, raw)[:, (start - left) * 256 :: 2]
     x = filtered.reshape(18, -1, 128).transpose(1, 0, 2)
     y = y[start:stop]
@@ -59,6 +65,7 @@ if __name__ == "__main__":
     ]
 
     import csv
+
     from scipy.stats import rankdata
 
     assert len(records) == 8
