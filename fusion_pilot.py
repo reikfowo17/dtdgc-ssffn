@@ -29,9 +29,13 @@ def excerpt(path, *, raw_256=False, continuous=False):
     summary = next(path.parent.glob("*summary.txt")).read_text()
     block = summary.split(path.name)[1].split("File Name:")[0]
     times = list(map(int, re.findall(r"(?:Start|End) Time:\s*(\d+) seconds", block)))
-    assert times and len(times) % 2 == 0
+    if not times:
+        if not continuous or not re.search(r"Number of Seizures in File:\s*0\b", block):
+            raise ValueError(f"Missing seizure annotations for {path.name}")
+    assert len(times) % 2 == 0
     y = np.zeros(length)
     for a, b in zip(times[::2], times[1::2]):
+        assert 0 <= a < b <= length
         y[a:b] = 1
     start = 0 if continuous else max(0, times[0] - 300)
     stop = length if continuous else min(length, times[1] + 300)

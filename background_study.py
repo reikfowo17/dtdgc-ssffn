@@ -15,7 +15,7 @@ DEST = ROOT / "background"
 STEPS = 80
 
 
-def fit(records, name, seed):
+def fit(records, name, seed, *, weights=None):
     torch.manual_seed(seed)
     net = AdaptiveBackground(name)
     optim = torch.optim.AdamW(net.parameters(), lr=0.002)
@@ -24,7 +24,13 @@ def fit(records, name, seed):
     power, base, target = map(torch.cat, (p, ref, y))
     for ix in idx:
         optim.zero_grad()
-        loss = branch_loss(net(power[ix], base[ix])[:, None], target[ix], pos)
+        logits = net(power[ix], base[ix])
+        if weights is None:
+            loss = branch_loss(logits[:, None], target[ix], pos)
+        else:
+            loss = torch.nn.functional.binary_cross_entropy_with_logits(
+                logits, target[ix], pos_weight=pos, weight=weights[ix]
+            )
         loss.backward()
         optim.step()
     return net.eval()

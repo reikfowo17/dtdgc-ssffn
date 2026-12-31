@@ -64,7 +64,7 @@ def window(x, start, stop, left):
     return np.concatenate((np.zeros((stop - start + left - len(part), NCH, RATE), np.float32), part))
 
 
-def extract(x, chunk=120):
+def extract(x, chunk=120, *, power_only=False):
     bank = Bands('bands')
     power, rep = [], []
     for s in range(0, len(x), chunk):
@@ -72,6 +72,9 @@ def extract(x, chunk=120):
         sig = torch.from_numpy(window(x, s, e, PAD)).permute(1, 0, 2).reshape(1, NCH, -1)
         with torch.inference_mode():
             power.append(torch.log10(bank(sig)[0].permute(2, 0, 1, 3) + 1e-6).numpy().astype(np.float16))
-        rep.append(repetition(window(x, s, e, SPAN)).astype(np.float16))
+        if not power_only:
+            rep.append(repetition(window(x, s, e, SPAN)).astype(np.float16))
     power = np.concatenate(power)
+    if power_only:
+        return power, background(power)
     return power, background(power), np.concatenate(rep)

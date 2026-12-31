@@ -1,8 +1,16 @@
 # EEG experiments at a glance
 
-**Recommendation.** Prioritize the background branch and Tri. The joint model lost its early advantage with longer training.
+The [published CSVs](../results/published/) include the [unseen-patient results](../results/published/competitive/validation/summary.csv), [faster B4 pilot](../results/published/competitive/rapid_summary.csv) and [Tri comparison](../results/published/competitive/tri_summary.csv). Experiment scripts write to separate local folders.
+
+**Recommendation.** Keep faster B4 as a research baseline. On [three unseen patients](05-mang-pho/rapid-validation.md) it caught 10/13 seizures at 0.80 FA/h with an 11-second median delay. The [pilot](05-mang-pho/rapid.md) caught 17/18 at 0.56 FA/h and 9 seconds on reused recordings.
 
 In the [B0–B5 background experiments](05-mang-pho/background-ablation.md), B4 averaged 64.02% AP versus 63.39% for B0. The gain varied by cohort, so keep B0 as the baseline.
+
+On [continuous EEG from four new patients](05-mang-pho/background-continuous.md), B1 and B4 detected the same three seizures. At the 1 FA/h target B4 had fewer false alarms, while B1 detected seizures sooner.
+
+In the [B4 latency study](05-mang-pho/b4-latency.md), a five-second fast path sped up 12 of 39 matched detections across seeds and slightly increased false alarms.
+
+[Weighting seizure onsets](05-mang-pho/b4-onset.md) lost detections at the 1 FA/h target. The median time saved on matched detections was zero for all three variants.
 
 ## How to read the results
 

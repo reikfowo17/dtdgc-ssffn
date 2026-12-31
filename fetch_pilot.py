@@ -10,10 +10,10 @@ DATASET = "amudhans07/chbmit-eeg-full-physionet-archive"
 ROOT = Path("data/pilot")
 
 
-def get(api, name):
-    path = ROOT / name
+def get(api, name, *, root=ROOT):
+    path = root / name
     if not path.exists() or not path.stat().st_size:
-        api.dataset_download_file(DATASET, name, path=str(ROOT), quiet=True, force=True)
+        api.dataset_download_file(DATASET, name, path=str(root), quiet=True, force=True)
         archive = Path(str(path) + ".zip")
         if archive.exists():
             with zipfile.ZipFile(archive) as z:
