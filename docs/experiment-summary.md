@@ -1,10 +1,20 @@
 # EEG experiments at a glance
 
-[Lower false alarm rates](05-mang-pho/low-fa/README.md) on the same nested B4 benchmark brought the primary detector to 150/174 seizures and 0.502 FA/h. This retrospective analysis halved the false alarm count at the cost of eight detections.
+## SAGE-EEG (Seizure-Adaptive Guided Ensemble)
 
-[Nested patient-specific detector](05-mang-pho/nested-b4/README.md) detected 158/174 seizures at 1.001 FA/h in the retrospective full run. The neural classifier alone detected 148/174 at 0.950 FA/h. Both use the target patient's first seizure and labeled recordings from other subjects.
+SAGE-EEG uses each patient's first labeled seizure and preceding background to personalize detection. A second classifier learns from other subjects. The retrospective evaluation covered 174 later seizures across 23 subjects.
 
-[Patient-specific B4 comparison](05-mang-pho/personal-b4/README.md) covers 174 later seizures across 23 subjects. PS recorded the lowest false alarm rate (1.31/h). FT300 had the most detections (124/174).
+| Detector | Comparison | Detected | False alarms per hour | Median delay |
+|---|---|---:|---:|---:|
+| [SAGE-EEG](05-mang-pho/nested-b4/README.md) | Primary detector | 158/174 | 1.001 | 7 s |
+| [SAGE-EEG-LF](05-mang-pho/low-fa/README.md) | Lower false alarm rate | 150/174 | 0.502 | 8 s |
+| [SAGE-EEG-NN](05-mang-pho/nested-b4/README.md) | Neural classifier alone | 148/174 | 0.950 | 7 s |
+
+SAGE-EEG-LF produced 344 fewer false alarms than SAGE-EEG and missed eight additional seizures. Both evaluations used the same recordings.
+
+## Baselines and earlier experiments
+
+The [personalization baselines for SAGE-EEG](05-mang-pho/personal-b4/README.md) used the same test intervals. Patient-specific training (PS) had the lowest false alarm rate among these baselines (1.31/h). FT300 detected the most seizures (124/174).
 
 [Leakage checks and clean B4 rerun](05-mang-pho/leakage-audit.md) cover the corrected chronological split, patient grouping and replication of the frozen result.
 

@@ -1,16 +1,20 @@
-# Nested patient-specific B4 evaluation
+# SAGE-EEG for patient-specific seizure detection
 
-**The primary detector caught 158 of 174 seizures (90.8%) with 690 false alarms over 689.19 non-seizure hours.** The observed rate of 1.0012 FA/h slightly exceeds a strict cap of 1. The prespecified neural-only comparison caught 148 of 174 (85.1%) at 0.9504 FA/h. Its false alarm rate remained below 1 without the 30-second scoring margin.
+**SAGE-EEG (Seizure-Adaptive Guided Ensemble)** combines evidence from a patient's first labeled seizure with a classifier trained on other subjects. B4 identifies the adaptive spectral background configuration used in the first stage.
+
+**SAGE-EEG caught 158 of 174 seizures (90.8%) with 690 false alarms over 689.19 non-seizure hours.** The observed rate of 1.0012 FA/h slightly exceeds a strict cap of 1. The prespecified neural-only variant SAGE-EEG-NN caught 148 of 174 (85.1%) at 0.9504 FA/h. Its false alarm rate remained below 1 without the 30-second scoring margin.
 
 | Detector | Hits | Sensitivity | FA/h | No-margin FA/h | Median delay |
 |---|---:|---:|---:|---:|---:|
-| Prior patient-specific B4 | 122 | 70.1% | 1.312 | 1.317 | 11 s |
-| Nested selection (primary) | 158 | 90.8% | 1.001 | 1.006 | 7 s |
+| Patient-specific baseline (PS) | 122 | 70.1% | 1.312 | 1.317 | 11 s |
+| SAGE-EEG (primary) | 158 | 90.8% | 1.001 | 1.006 | 7 s |
 | Joint classifier | 158 | 90.8% | 1.001 | 1.006 | 7 s |
-| Neural classifier alone | 148 | 85.1% | 0.950 | 0.958 | 7 s |
+| SAGE-EEG-NN | 148 | 85.1% | 0.950 | 0.958 | 7 s |
 | Boosted trees alone | 157 | 90.2% | 1.149 | 1.155 | 8 s |
 
-Every new classifier uses the same patient-specific B4 features. The primary selector chose the joint classifier in all five groups, so the two identical rows represent one set of alarms. The clinical comparison is descriptive. The new models also use labeled later recordings of **other subjects**, which the [previous PS model](../personal-b4/README.md) did not use.
+All second-stage classifiers use the same patient-specific features. The primary selector chose the joint classifier in all five groups, so the two identical rows represent one set of alarms. The clinical comparison is descriptive. The new models also use labeled later recordings of **other subjects**, which the [previous PS model](../personal-b4/README.md) did not use.
+
+The [summary CSV](summary.csv) identifies SAGE-EEG as `nested` and SAGE-EEG-NN as `mlp`. The [SAGE-EEG-LF study](../low-fa/README.md) evaluates a lower false alarm rate using the same classifier predictions.
 
 ## Interpretation
 
@@ -38,7 +42,7 @@ These are retrospective estimates. The cohort includes patients used in earlier 
 
 [Per-case summary](summary.csv), [events](events.csv), [outer folds](folds.csv), [subject intervals](subjects.csv), [input manifest](inputs.json), [inner grid results](inner.csv) and [locked decisions](locked.json).
 
-Use the original data and completed personal B4 run, the project environment and LightGBM 4.6.0. For an independent rebuild, start with an unused runs/nested-b4 directory. The scripts reuse cached features and group outputs if present. The full study was run on CPU. The generated scores and binary alarms remain in the local run directory.
+Use the original data and completed [personalization baseline run](../personal-b4/README.md), the project environment and LightGBM 4.6.0. For an independent rebuild, start with an unused runs/nested-b4 directory. The scripts reuse cached features and group outputs if present. The full study was run on CPU. The generated scores and binary alarms remain in the local run directory.
 
 ~~~powershell
 .\.venv\Scripts\python.exe nested_b4.py

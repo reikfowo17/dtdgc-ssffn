@@ -1,4 +1,6 @@
-# Patient-specific B4 on continuous CHB-MIT recordings
+# Personalization baselines for SAGE-EEG on continuous CHB-MIT recordings
+
+This study compares five training strategies for the rapid B4 detector. The patient-specific networks provide first-stage features for the [Seizure-Adaptive Guided Ensemble (SAGE-EEG)](../nested-b4/README.md).
 
 **Patient-specific training produced the fewest false alarms.** It reduced the false alarm rate from 1.84 to 1.31 per hour compared with cross-patient training, with fewer false alarms for 20 of 23 people. FT300 caught two more seizures in total than patient-specific training, with 158 additional false alarms. The sensitivity difference between these two settings was uncertain.
 

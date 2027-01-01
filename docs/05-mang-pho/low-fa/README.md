@@ -1,22 +1,22 @@
-# Lower false alarm rates on the full nested B4 benchmark
+# SAGE-EEG-LF for fewer false alarms
 
-The primary detector caught **150 of 174 seizures (86.2%) at 0.502 FA/h**. It issued 346 false alarms in 689.19 non-seizure hours across 474 recordings. Compared with the [previous joint detector](../nested-b4/README.md), it removed 344 false alarms (49.9%) and lost eight detections. The median delay among hits increased from 7 to 8 seconds.
+SAGE-EEG-LF is the low false alarm variant of the [Seizure-Adaptive Guided Ensemble (SAGE-EEG)](../nested-b4/README.md). It caught **150 of 174 seizures (86.2%) at 0.502 FA/h**. It issued 346 false alarms in 689.19 non-seizure hours across 474 recordings. Compared with SAGE-EEG, it produced 344 fewer false alarms (49.9%) and missed eight additional seizures. The median delay among hits increased from 7 to 8 seconds.
 
 | Operating point | Hits | Sensitivity | False alarms | FA/h | No-margin FA/h | Median delay |
 |---|---:|---:|---:|---:|---:|---:|
-| Previous primary | 158 | 90.8% | 690 | 1.001 | 1.006 | 7 s |
-| New primary | 150 | 86.2% | 346 | 0.502 | 0.505 | 8 s |
+| SAGE-EEG | 158 | 90.8% | 690 | 1.001 | 1.006 | 7 s |
+| SAGE-EEG-LF | 150 | 86.2% | 346 | 0.502 | 0.505 | 8 s |
 | Threshold change only | 150 | 86.2% | 339 | 0.492 | 0.495 | 8 s |
 | Conservative | 144 | 82.8% | 219 | 0.318 | 0.322 | 9 s |
 | Relaxed | 151 | 86.8% | 484 | 0.702 | 0.707 | 8 s |
 
-The threshold-only comparison detected exactly the same seizures as the primary with seven fewer false alarms. This suggests that most of the gain came from a stricter threshold. The relaxed point missed the strict 0.70 target. These comparisons were fixed before the new outer scoring. The primary result remains the one chosen in the design.
+The [summary CSV](summary.csv) identifies SAGE-EEG-LF as `primary`. The threshold-only comparison detected exactly the same seizures as SAGE-EEG-LF with seven fewer false alarms. This suggests that most of the gain came from a stricter threshold. The relaxed point missed the strict 0.70 target. These comparisons were fixed before the new outer scoring. The primary result remains the one chosen in the design.
 
 ## Subject variation and uncertainty
 
 The primary setting reduced false alarms for 18 of 23 subjects. Eighteen subjects came in below 0.70 FA/h, and 16 met both that target and at least 80% sensitivity. CHB20 still had 101 false alarms in 18.49 hours (5.46/h). CHB13 and CHB16 had 15 misses between them. On 532.58 hours in seizure-free test intervals, the primary rate was 0.541/h.
 
-Resampling subjects 20,000 times with CHB01 and CHB21 grouped produced descriptive 95% percentile intervals of 72.8-96.1% for sensitivity and 0.238-0.943 for FA/h. The paired change in FA/h relative to the previous primary was -0.499, with an interval of -0.769 to -0.216. Predictions were fixed during resampling. These intervals do not cover training or model-selection uncertainty.
+Resampling subjects 20,000 times with CHB01 and CHB21 grouped produced descriptive 95% percentile intervals of 72.8-96.1% for sensitivity and 0.238-0.943 for FA/h. The paired change in FA/h relative to SAGE-EEG was -0.499, with an interval of -0.769 to -0.216. Predictions were fixed during resampling. These intervals do not cover training or model-selection uncertainty.
 
 ## What changed
 
@@ -37,7 +37,7 @@ The primary calibration budget was 0.50 strict FA/h to allow for variation acros
 
 [Per-case summary](summary.csv), [per-recording detections](events.csv), [subject comparisons](subjects.csv), [inner calibration](inner.csv), [design](design.json), [locked thresholds](locked.json) and [alarm hashes](sealed.json).
 
-Run from the repository root with the completed nested B4 caches and the same environment. Use a fresh output directory. The first command regenerates the proof for the existing cached scores.
+Run from the repository root with the completed SAGE-EEG caches and the same environment. Use a fresh output directory. The first command regenerates the proof for the existing cached scores.
 
 ~~~powershell
 .\.venv\Scripts\python.exe verify_low_fa_inputs.py
