@@ -1,4 +1,4 @@
-"""Phase 1. Matched four-fold background experiments on 24 development patients."""
+"""Development only. Four-fold results on seizure-centered excerpts from 24 patients."""
 
 import csv
 

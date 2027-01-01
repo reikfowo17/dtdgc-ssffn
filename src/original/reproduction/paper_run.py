@@ -231,6 +231,8 @@ def main(argv=None):
     p.add_argument("--output", type=Path)
     p.add_argument("--checkpoint", type=Path)
     args = p.parse_args(argv)
+    if args.split == "chronological" and args.norm == "record":
+        p.error("Chronological evaluation requires train or window normalization")
     device = resolve_device(args.device)
     case = args.case_dir.name
     text = (args.case_dir / f"{case}-summary.txt").read_text(encoding="utf-8")

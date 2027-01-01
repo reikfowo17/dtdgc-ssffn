@@ -113,20 +113,23 @@ def split_case(labels, interictal_guard_s=3600, mode="chronological"):
     lead = choose_lead(labels)
     labels.lead = lead
     pre_start = labels.seizures[lead][0] - PREICTAL_S
+    cutoff = labels.seizures[lead][1]
     train, test = {}, {}
     for c in range(1, 5):
         train[c] = _windows(labels, lambda cat, ev, t, c=c: (cat == c) & (ev == lead))
-        test[c] = _windows(labels, lambda cat, ev, t, c=c: (cat == c) & (ev >= 0) & (ev != lead))
+        test[c] = _windows(labels, lambda cat, ev, t, c=c: (cat == c) & (ev > lead) & (t >= cutoff))
     interictal = sorted(_windows(labels, lambda cat, ev, t: cat == 0),
                         key=lambda w: labels.files[w[0]].start + w[1])
     if not interictal:
         raise ValueError("No interictal windows")
     absolute = lambda w: labels.files[w[0]].start + w[1]
     before = [w for w in interictal if absolute(w) + 1 <= pre_start]
-    cap = max(TARGET, len(interictal) // 2)
-    train[0] = before[:cap] if len(before) >= TARGET else interictal[:TARGET]
-    last = absolute(train[0][-1]) + 1
-    test[0] = [w for w in interictal if absolute(w) >= last + interictal_guard_s]
+    # Never borrow future background. sample_training can oversample a short pool.
+    train[0] = before[:TARGET]
+    last = absolute(train[0][-1]) + 1 if train[0] else 0
+    test[0] = [w for w in interictal if absolute(w) >= max(cutoff, last + interictal_guard_s)]
+    if not test[4]:
+        raise ValueError("No seizure after training cutoff")
     return train, test
 
 
@@ -136,11 +139,11 @@ def choose_lead(labels, min_preictal=MIN_PREICTAL):
         cat, ev = labels.category[name], labels.event[name]
         ok = ev >= 0
         np.add.at(counts, (ev[ok], cat[ok]), 1)
-    usable = [k for k in range(len(labels.seizures))
+    usable = [k for k in range(len(labels.seizures) - 1)
               if counts[k, 4] >= 1 and (counts[k, 1:4] >= min_preictal).all()]
     if usable:
         return usable[0]
-    scored = [((counts[k, 1:4] > 0).sum(), counts[k, 1:4].sum(), -k) for k in range(len(labels.seizures))
+    scored = [((counts[k, 1:4] > 0).sum(), counts[k, 1:4].sum(), -k) for k in range(len(labels.seizures) - 1)
               if counts[k, 4] >= 1]
     return -max(scored)[2]
 

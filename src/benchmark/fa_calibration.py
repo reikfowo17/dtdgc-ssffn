@@ -32,6 +32,10 @@ def subject(case):
     return "chb01" if case == "chb21" else case
 
 
+def other_cases(case, cases):
+    return sorted(c for c in cases if subject(c) != subject(case))
+
+
 def runs(mask):
     edges = np.diff(np.concatenate(([0], mask.astype(np.int8), [0])))
     return np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)

@@ -16,6 +16,7 @@ from scipy.signal import butter, sosfilt
 
 from . import hard_background as hb
 from . import window_benchmark as bm
+from .fa_calibration import other_cases, subject
 from ..data import FS, parse_summary
 from ..montage import CHANNELS
 
@@ -24,14 +25,6 @@ HEL = 'https://zenodo.org/records/2547147/files'
 CASES = {'chb': tuple(f'chb{i:02}' for i in range(1, 25)), 'helsinki': tuple(f'eeg{i}' for i in range(1, 80))}
 BUDGETS = (60, 180, 300)
 SOS = butter(4, (0.5, 50), btype='bandpass', fs=FS, output='sos')
-
-
-def subject(case):
-    return 'chb01' if case == 'chb21' else case
-
-
-def other_cases(case, cases):
-    return sorted(c for c in cases if subject(c) != subject(case))
 
 
 def consensus(a):

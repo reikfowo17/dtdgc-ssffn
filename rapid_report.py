@@ -1,4 +1,4 @@
-"""Fixed detector audit including three seeds and no-collar alarms."""
+"""Retrospective development results only. Use rapid_validation for held-out evaluation."""
 
 import numpy as np
 
@@ -25,6 +25,7 @@ from src.benchmark.fa_calibration import (
 
 
 def run():
+    print("Development recordings reused for selection. These results are exploratory.")
     rows = []
     for f, (i, c, _) in load().items():
         if i in CAL:
@@ -42,6 +43,7 @@ def run():
             false = int((~overlaps(a, b, c.sz_start, c.sz_end)).sum())
             rows.append(
                 {
+                    "protocol": "development",
                     "seed": "mean" if len(seeds) > 1 else seeds[0],
                     "file": f,
                     "patient": i,
@@ -68,6 +70,7 @@ def run():
             )
             table.append(
                 {
+                    "protocol": "development",
                     "seed": seed,
                     "group": name,
                     **stats,

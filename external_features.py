@@ -12,7 +12,7 @@ CASES = {
 }
 
 
-def process(p, ann):
+def training_excerpt(p, ann):
     name = p.stem
     eeg = edfio.read_edf(p)
     if name.startswith("PN"):
@@ -39,7 +39,12 @@ def process(p, ann):
     if fs == 512:
         raw = lfilter(firwin(41, 0.5), 1, raw)[:, ::2]
     x = lfilter(firwin(41, 0.5), 1, raw)[:, ::2].reshape(18, -1, 128).transpose(1, 0, 2)
-    print(name, start, len(y), y.sum(), flush=True)
+    return raw, x, y
+
+
+def process(p, ann):
+    raw, x, y = training_excerpt(p, ann)
+    print(p.stem, len(y), y.sum(), flush=True)
     np.save(
         p.with_suffix(".raw.npy"),
         raw.reshape(18, -1, 256).transpose(1, 0, 2).astype("f"),

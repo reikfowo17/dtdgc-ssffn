@@ -158,6 +158,7 @@ def fit(model, xs, labels, lr, steps, sample, seed, batch, amplitude=False, lazy
 
 
 def main(a):
+    print("Development only: seizure-centered excerpts, not continuous validation.")
     OUT.mkdir(parents=True, exist_ok=True)
     train, test = split()
     ps = train + test

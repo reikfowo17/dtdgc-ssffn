@@ -1,5 +1,13 @@
 # EEG experiments at a glance
 
+[Lower false alarm rates](05-mang-pho/low-fa/README.md) on the same nested B4 benchmark brought the primary detector to 150/174 seizures and 0.502 FA/h. This retrospective analysis halved the false alarm count at the cost of eight detections.
+
+[Nested patient-specific detector](05-mang-pho/nested-b4/README.md) detected 158/174 seizures at 1.001 FA/h in the retrospective full run. The neural classifier alone detected 148/174 at 0.950 FA/h. Both use the target patient's first seizure and labeled recordings from other subjects.
+
+[Patient-specific B4 comparison](05-mang-pho/personal-b4/README.md) covers 174 later seizures across 23 subjects. PS recorded the lowest false alarm rate (1.31/h). FT300 had the most detections (124/174).
+
+[Leakage checks and clean B4 rerun](05-mang-pho/leakage-audit.md) cover the corrected chronological split, patient grouping and replication of the frozen result.
+
 The [published CSVs](../results/published/) include the [unseen-patient results](../results/published/competitive/validation/summary.csv), [faster B4 pilot](../results/published/competitive/rapid_summary.csv) and [Tri comparison](../results/published/competitive/tri_summary.csv). Experiment scripts write to separate local folders.
 
 **Recommendation.** Keep faster B4 as a research baseline. On [three unseen patients](05-mang-pho/rapid-validation.md) it caught 10/13 seizures at 0.80 FA/h with an 11-second median delay. The [pilot](05-mang-pho/rapid.md) caught 17/18 at 0.56 FA/h and 9 seconds on reused recordings.

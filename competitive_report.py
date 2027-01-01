@@ -11,10 +11,12 @@ from scipy.special import expit
 from b4_followup import FOLLOWUP
 from b4_latency import offsets
 from b4_onset import recordings
-from background_continuous import CAL, SEEDS
+from background_continuous import CAL, NEW, REPLAY, SEEDS
+from fetch_validation import PATIENTS
 from competitive_train import DEST
 from fresh_report import streams
 from src.benchmark.causal_norm import causal_ewma, causal_z
+from src.benchmark.fa_calibration import subject
 
 BUDGETS = (0.5, 0.75, 1.0)
 RULES = {
@@ -58,10 +60,21 @@ def calibrate(pairs):
     return [max(q for q in choices if q[2] <= budget)[1] for budget in BUDGETS]
 
 
-def load():
+def development_recordings(records, include_repeats):
+    reserved = {subject(f"chb{i:02}") for i in PATIENTS}
+    for i, kind, path in records:
+        case = f"chb{i:02}"
+        if (i not in CAL + REPLAY + NEW or subject(case) in reserved
+                or path.stem[:5] != case):
+            raise ValueError(f"Invalid development recording {path}")
+        if include_repeats or path.stem not in FOLLOWUP.values():
+            yield i, kind, path
+
+
+def load(*, include_repeats=True):
     cases = {}
     with TemporaryDirectory(dir=DEST) as tmp:
-        for i, _, path in recordings():
+        for i, _, path in development_recordings(recordings(), include_repeats):
             with np.load(DEST / (path.stem + ".npz")) as d:
                 case, _ = streams(
                     Path(tmp) / (path.stem + "_probs.npz"),

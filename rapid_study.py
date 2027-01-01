@@ -7,7 +7,6 @@ from scipy.special import expit
 from competitive_report import (
     CAL,
     DEST,
-    FOLLOWUP,
     calibrate,
     load,
     offsets,
@@ -74,7 +73,8 @@ def rank(stats):
 
 
 def run():
-    cases = load()
+    # Do not expose pooled candidate results on repeat recordings.
+    cases = load(include_repeats=False)
     sustained = {}
     for f, (_, _, d) in cases.items():
         x = np.load(DEST / (f + ".features.npy"))[:, :-1]
@@ -126,28 +126,17 @@ def run():
                             "focus": cutoff,
                         }
                         cache.append((params, rows))
-                        first = [r for r in rows if r["file"] not in FOLLOWUP.values()]
-                        table.append({**params, **summarize(first)})
+                        table.append({**params, **summarize(rows)})
     order = sorted(range(len(table)), key=lambda j: rank(table[j]))
     save("rapid_screen.csv", [table[j] for j in order])
     params, rows = cache[order[0]]
-    print("selected", params, summarize(rows))
+    print("development selection", params, summarize(rows))
     save("rapid_screen_winner.csv", rows)
-    save("rapid_all.csv", [{**p, **summarize(r)} for p, r in cache])
     held = []
     for patient in sorted({r["patient"] for r in rows}):
 
         def key(item, patient=patient):
-            return rank(
-                summarize(
-                    [
-                        r
-                        for r in item[1]
-                        if r["patient"] != patient
-                        and r["file"] not in FOLLOWUP.values()
-                    ]
-                )
-            )
+            return rank(summarize([r for r in item[1] if r["patient"] != patient]))
 
         p, rr = min(cache, key=key)
         held.extend({**p, **r} for r in rr if r["patient"] == patient)

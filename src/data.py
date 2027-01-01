@@ -7,7 +7,7 @@ from urllib.parse import quote
 from urllib.request import urlretrieve
 
 import numpy as np
-from scipy.signal import butter, sosfiltfilt
+from scipy.signal import butter, sosfilt
 
 from .montage import CHANNELS
 
@@ -97,7 +97,7 @@ def read_local_edf(path):
     sos = butter(4, [0.5, 50], btype="bandpass", fs=FS, output="sos")
     out = np.empty(x.shape, dtype=np.float32)
     for i in range(len(x)):
-        out[i] = sosfiltfilt(sos, x[i])
+        out[i] = sosfilt(sos, x[i])
     return out
 
 

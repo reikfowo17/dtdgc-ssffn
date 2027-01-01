@@ -10,7 +10,9 @@ import numpy as np
 from scipy.signal import butter, sosfiltfilt
 
 from ..original.reproduction.author_protocol import CATEGORIES, FS, TASK_MAPS, add_noise, draw_training
+from .fa_calibration import other_cases
 
+FILTER = "causal-sos-v1"
 UV = 1e6
 ICTAL = 4
 PERTURBATIONS = {"gaussian": (20, 10, 5, 0), "emg": (20, 10, 5, 0),
@@ -45,7 +47,7 @@ def build_bundle(case_dir, out, seed=7, aug_step=0.5):
         files.append(np.full(n, k, dtype=np.int16))
         secs.append(np.arange(n, dtype=np.int32))
         del signal
-    meta = {"case": case, "train_files": train_files, "train_sources": sources, "test_files": test_files,
+    meta = {"filter": FILTER, "case": case, "train_files": train_files, "train_sources": sources, "test_files": test_files,
             "training_sampling": sampling, "seed": seed, "aug_step": aug_step,
             "episodes": [{"onset": e.onset, "offset": e.offset, "files": e.files} for e in eps]}
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -62,6 +64,8 @@ def load_bundle(path, with_test=True):
                                                       if with_test else ())
     b = {k: z[k] for k in keys}
     b["meta"] = json.loads(str(z["meta"]))
+    if b["meta"].get("filter") != FILTER or b["meta"]["case"] != path.stem:
+        raise ValueError(f"Stale or mislabeled bundle {path}, rebuild in a fresh cache")
     return b
 
 
@@ -250,7 +254,7 @@ def run_fold(case, cache, out, args, device):
     from ..original.reproduction.paper_run import Normalizer
 
     target = load_bundle(cache / f"{case}.npz")
-    others = sorted(c.stem for c in cache.glob("chb*.npz") if c.stem != case)
+    others = other_cases(case, (c.stem for c in cache.glob("chb*.npz")))
     report = {"case": case, "meta": target["meta"], "args": {k: str(v) for k, v in vars(args).items()},
               "environment": environment(device), "cross_patient_sources": others, "models": {}}
     probs = {}
@@ -374,7 +378,9 @@ def main(argv=None):
         for case in args.cases:
             target = args.cache / f"{case}.npz"
             if target.is_file():
-                continue
+                with np.load(target) as cached:
+                    if json.loads(str(cached["meta"])).get("filter") == FILTER:
+                        continue
             case_dir = args.data_dir / case
             case_dir.mkdir(parents=True, exist_ok=True)
             fetched = []

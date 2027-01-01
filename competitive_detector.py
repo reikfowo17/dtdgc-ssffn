@@ -23,12 +23,17 @@ def export():
     for path in paths[6:]:
         p, b, _, y = prepare(path)
         records.append((p, references(p, b, False), y))
+    weights = fit_components(records)
+    DEST.mkdir(exist_ok=True, parents=True)
+    torch.save(weights, CHECKPOINT)
+
+
+def fit_components(records):
     weights = {}
     for mode in COMPONENTS:
         for seed in SEEDS:
             weights[f"{mode}_{seed}"] = train(records, mode, seed).state_dict()
-    DEST.mkdir(exist_ok=True, parents=True)
-    torch.save(weights, CHECKPOINT)
+    return weights
 
 
 @torch.inference_mode()
